@@ -174,7 +174,7 @@ export async function answerQuestion(
   }
 }
 
-const REVIEW_SYSTEM = `You are a strict fact-checker for a chess coach's answer to a 1000-rated player. You get the game record, the engine facts (piece lists, attack lists, Stockfish lines and evaluations), any Stockfish checks, the question and the answer.
+const REVIEW_SYSTEM = `You are a strict fact-checker for a chess coach's answer to a player (their rating is in the game record). You get the game record, the engine facts (piece lists, attack lists, Stockfish lines and evaluations), any Stockfish checks, the question and the answer.
 
 Go through the answer sentence by sentence. For every concrete chess claim, verify it against the facts yourself instead of trusting the answer:
 - piece locations, using the piece lists;

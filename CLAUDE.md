@@ -27,7 +27,7 @@ Language: the whole interface is French (tutoiement); `CLASSIFICATIONS[c].label/
 - `facts.ts`: compact engine facts for Claude (piece letters like Nf3, after-move attack map + only differing before-lines, pins, best/reply lines with capture swing, which piece the played and best moves take from where, king escape squares after a check and what covers the ones the best move takes away).
 - `providers.ts`: `claude-code` (dev bridge), `api` (user's key, SDK, prompt caching) or `proxy` (production: same SDK via `/api/coach`, `USE_PROXY` = `import.meta.env.PROD`; key/provider settings hidden). `errorMessage` gives French errors. `compactHistory` drops old questions' facts and rejected drafts before sending.
 - `scripts/claude-bridge.mjs`: Vite dev-server plugin, `/api/claude-code` spawns the Claude Code CLI (NDJSON stream). Dev only.
-- `context.ts`: system prompt, compact per-move game context ("12. Nf3 good +0.4 (best Bd3)"), text Stockfish tool protocol for the bridge.
+- `context.ts`: system prompt (static for caching; tells Claude to adapt to the player's rating, with level bands), compact per-move game context (starts with the coached player's rating in that game) ("12. Nf3 good +0.4 (best Bd3)"), text Stockfish tool protocol for the bridge.
 - `board.ts`: builds `Board` (note, ref, `quick` answers, claim positions near the move).
 - `precheck.ts`: moves named in a typed question are run through Stockfish before calling Claude (saves a tool round).
 - `stockfish.ts`: runs Stockfish checks.

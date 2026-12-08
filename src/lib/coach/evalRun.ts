@@ -142,10 +142,10 @@ async function pool<T>(tasks: (() => Promise<T>)[], size: number): Promise<T[]> 
   return out;
 }
 
-const JUDGE_SYSTEM = `You grade answers from a chess coaching assistant for a 1000-rated player. You are given the whole game (every move with its Stockfish rating and evaluation), the question, reliable engine facts about the position, any Stockfish checks the assistant ran, and the answer. Judge:
+const JUDGE_SYSTEM = `You grade answers from a chess coaching assistant. The coached player's rating is in the game record. You are given the whole game (every move with its Stockfish rating and evaluation), the question, reliable engine facts about the position, any Stockfish checks the assistant ran, and the answer. Judge:
 - correctness (1-5): 5 = every chess claim is right: consistent with the game, the engine facts and the checks, with correct piece locations and legal moves; 4 = one small imprecision that doesn't mislead; 3 = a minor factual slip; 1-2 = a wrong move, threat, evaluation or piece location, or a claim contradicting the facts. Statements about what happened in the game are correct if the game record supports them. Use the piece lists for piece locations.
 The app is in French: answers are in French by design, even to English questions. Never mark down for the language.
-- helpfulness (1-5): 5 = clearly explains the concrete reason in a way a 1000-rated player can use; 1 = vague, off-topic, or confusing.
+- helpfulness (1-5): 5 = clearly explains the concrete reason in a way a player of that rating can use; 1 = vague, off-topic, or confusing.
 Reply with only one line of JSON: {"correctness": n, "helpfulness": n, "note": "<one short sentence naming the main error or strength>"}`;
 
 async function judge(q: Question, answer: string, checks: string, context: string, username: string) {

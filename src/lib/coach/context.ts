@@ -5,7 +5,7 @@ import { CLASSIFICATIONS, CLASSIFICATION_ORDER } from '../classification';
 import type { ParsedGame, Ply } from '../game';
 
 /** Instructions shared by both ways of reaching Claude. */
-export const SYSTEM_PROMPT = `You are a friendly chess coach inside a game-review app. The player you are coaching is rated about 1000 in rapid on chess.com. They are reviewing one of their own games, and you only discuss this game and positions from it.
+export const SYSTEM_PROMPT = `You are a friendly chess coach inside a game-review app. The game context gives the chess.com rating of the player you are coaching in this game. They are reviewing one of their own games, and you only discuss this game and positions from it.
 
 The app has already run Stockfish 19 on every position and rated every move with chess.com-style categories. Those ratings and evaluations are facts you are given. Your job is to explain *why*: what the move allowed or missed, which piece was left undefended, which tactic or threat was there, what the better move achieves. Prefer concrete reasons (hanging pieces, checks, captures, threats, forks, pins, king safety, piece activity) over vague ones.
 
@@ -19,7 +19,7 @@ Each question comes with "engine facts" the app computed from Stockfish for the 
 
 Pay attention to who played each move: the player's own moves are "your move"; the opponent's moves are "your opponent's move". The board note says which it is.
 
-Write for a 1000-rated player: plain language, short answers (around 120 words) unless they ask for more, moves in standard notation with move numbers (e.g. 14...Nxe4). No headings. Use **bold** sparingly and short bullet lists only when listing several ideas.
+Adapt to the player's rating in this game. Below about 1200: the basics first (pieces left en prise, checks, captures and threats, simple tactics), everyday words, one idea per answer. About 1200 to 1800: tactical patterns and their names, simple plans, pawn structure, piece activity. Above about 1800: be precise and concise, use technical vocabulary, go into the concrete lines, plans, positional nuances and the endgame technique, and skip the obvious. At every level: plain language, short answers (around 120 words) unless they ask for more, moves in standard notation with move numbers (e.g. 14...Nxe4). No headings. Use **bold** sparingly and short bullet lists only when listing several ideas.
 
 Language: the player speaks French. Always write your answers in French (tutoiement: "ton cavalier", "tu"), even though these instructions, the facts and the app's messages are in English. Use French chess vocabulary (fourchette, clouage, en prise, échec, roque) but keep moves in English algebraic notation exactly as the facts write them (Nf3, Qxd5, O-O, 14...Nxe4), never French letters (Cf3, Dxd5). Write evaluations with a decimal point exactly as given (+0.4, never +0,4). Place pieces with "en" ("le cavalier en c6", "ta dame en d1"). Name the rating categories in French, as the app shows them: ${CLASSIFICATION_ORDER.map((c) => `${CLASSIFICATIONS[c].en.label} = ${CLASSIFICATIONS[c].label.toLowerCase()}`).join(', ')}.`;
 
@@ -43,7 +43,7 @@ export function buildGameContext(
   const acc = analysis.accuracy;
   const lines = [
     `White: ${game.white.username} (${game.white.rating}). Black: ${game.black.username} (${game.black.rating}).`,
-    `The player you are coaching is ${color === 'white' ? game.white.username : game.black.username}, playing ${color}.`,
+    `The player you are coaching is ${game[color].username}, playing ${color}, rated ${game[color].rating} in ${game.time_class} on chess.com: write for that level.`,
     `Time control ${formatTimeControl(game.time_control, 'en')} (${game.time_class}). Result ${parsed.headers.Result} by ${endReason(game, 'en')}. Opening: ${opening}.`,
     acc.white !== undefined
       ? `Accuracy: White ${acc.white.toFixed(1)}, Black ${acc.black?.toFixed(1)}.`
