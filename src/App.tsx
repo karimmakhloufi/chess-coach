@@ -6,9 +6,8 @@ import type { ChessComGame } from './lib/chesscom';
 const USERNAME_KEY = 'chess-review:username';
 
 export default function App() {
-  const [username, setUsername] = useState(
-    () => localStorage.getItem(USERNAME_KEY) ?? 'pete_doherty',
-  );
+  // Last username used; empty on the first visit.
+  const [username, setUsername] = useState(() => localStorage.getItem(USERNAME_KEY) ?? '');
   const [game, setGame] = useState<ChessComGame | null>(null);
   const [listVersion, setListVersion] = useState(0); // refresh 'analyzed' badges after viewing a game
 

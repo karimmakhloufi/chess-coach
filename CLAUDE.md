@@ -6,7 +6,7 @@ React 19 + Vite + TS, chess.js, react-chessboard, stockfish (WASM), @anthropic-a
 Production: Netlify (`netlify.toml`, COOP/COEP headers) + `netlify/edge-functions/coach.ts` (key-injecting pass-through to the Claude API, only Sonnet 5.5 at low effort, no rate limiting). See PRODUCTION_PLAN.md.
 
 ## Flow
-1. `App.tsx`: username (localStorage, default `pete_doherty`) → `GamePicker` lists games from the chess.com public API (`lib/chesscom.ts`, monthly archives).
+1. `App.tsx`: username (last one used, in localStorage; empty on first visit) → `GamePicker` lists games from the chess.com public API (`lib/chesscom.ts`, monthly archives).
 2. Pick a game → `GameViewer` (main screen): board, `EvalBar`, `EvalGraph`, `MoveList`, `MoveInfo`, `Summary`, `ExplorePanel`, `CoachPanel`.
 3. `AnalysisChooser` overlay asks quick vs deep mode (`MODES` in `lib/analysis.ts`; time-limited, not depth-limited).
 

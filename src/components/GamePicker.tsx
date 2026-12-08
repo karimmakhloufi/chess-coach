@@ -95,7 +95,13 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
       >
         <label className="field">
           <span>Pseudo chess.com</span>
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            spellCheck={false}
+            placeholder="ton pseudo"
+            autoFocus={!username}
+          />
         </label>
         <button type="submit" className="btn">
           Charger
@@ -114,26 +120,30 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
         )}
       </form>
 
-      <div className="chips" role="tablist">
-        {FILTERS.map((f) => (
-          <button
-            key={f}
-            role="tab"
-            aria-selected={filter === f}
-            className={`chip ${filter === f ? 'chip-on' : ''}`}
-            onClick={() => setFilter(f)}
-          >
-            {FILTER_LABEL[f][0].toUpperCase() + FILTER_LABEL[f].slice(1)}
-            <span className="chip-count">
-              {f === 'all' ? games.length : games.filter((g) => g.time_class === f).length}
-            </span>
-          </button>
-        ))}
-      </div>
+      {!username && <p className="msg">Entre ton pseudo chess.com pour voir tes parties.</p>}
+
+      {username && (
+        <div className="chips" role="tablist">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              role="tab"
+              aria-selected={filter === f}
+              className={`chip ${filter === f ? 'chip-on' : ''}`}
+              onClick={() => setFilter(f)}
+            >
+              {FILTER_LABEL[f][0].toUpperCase() + FILTER_LABEL[f].slice(1)}
+              <span className="chip-count">
+                {f === 'all' ? games.length : games.filter((g) => g.time_class === f).length}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && <p className="msg msg-error">{error}</p>}
       {loading && <p className="msg">Chargement…</p>}
-      {!loading && !error && visible.length === 0 && (
+      {username && !loading && !error && visible.length === 0 && (
         <p className="msg">Aucune partie{filter === 'all' ? '' : ' ' + FILTER_LABEL[filter]} ce mois-ci.</p>
       )}
 
