@@ -68,6 +68,8 @@ function run({ system, prompt, model = 'claude-opus-5-5', effort = 'medium' }, r
 
   const env = { ...process.env };
   delete env.CLAUDECODE; // allow running from a terminal that is itself inside Claude Code
+  // `netlify dev` loads the site's key from .env; Claude Code would bill it instead of your plan.
+  delete env.ANTHROPIC_API_KEY;
 
   const child = spawn(
     'claude',

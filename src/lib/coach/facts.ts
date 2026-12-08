@@ -1,6 +1,6 @@
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js';
 import { formatScore, type PositionEval } from '../analysis';
-import { attacksOf, flip, LETTER, lineSwing, loosePieces, material, NAME, playUci, SIDE, type Line, type Loose } from './chess';
+import { attacksOf, flip, LETTER, lineSwing, loosePieces, material, NAME, other, playUci, SIDE, type Line, type Loose } from './chess';
 import { numberLine } from './context';
 import { describePins } from './pins';
 import type { Reference } from './verify';
@@ -57,6 +57,27 @@ export function moveFacts(
     });
   }
 
+  // Which piece each move takes from where: "Nge5+" vs "Nce5+" is easy to misread.
+  const played = moveBetween(fenBefore, fenAfter);
+  const bestUci = before?.lines[0]?.pv[0];
+  const bestMove = bestUci ? new Chess(fenBefore).move({ from: bestUci.slice(0, 2), to: bestUci.slice(2, 4), promotion: bestUci[4] }) : undefined;
+  if (played && bestMove && played.san !== bestMove.san) {
+    const same = played.piece === bestMove.piece && played.to === bestMove.to;
+    out.push(
+      `The move ${played.san} takes the ${NAME[played.piece]} from ${played.from} to ${played.to}; the best move ${bestMove.san} takes the ${NAME[bestMove.piece]} from ${bestMove.from} to ${bestMove.to}` +
+        (same ? `, so the ${NAME[played.piece]} on ${played.from} stays where it is.` : '.'),
+    );
+  }
+  // After a check, where the king can go, and why it can't go elsewhere.
+  const escapesAfter = kingEscapes(fenAfter);
+  const escapesBest = bestMove ? kingEscapes(bestMove.after) : null;
+  if (escapesAfter) out.push(`The move gives check: ${escapeText(fenAfter, escapesAfter)}.`);
+  if (escapesBest && bestMove) {
+    const lost = escapesAfter ? escapesAfter.filter((s) => !escapesBest.includes(s)) : [];
+    const why = lost.map((s) => `${s} is covered by ${coverers(bestMove.after, s)}`);
+    out.push(`The best move ${bestMove.san} gives check: ${escapeText(bestMove.after, escapesBest)}${why.length ? ` (${why.join('; ')})` : ''}.`);
+  }
+
   // Who attacks and defends what, so claims about piece activity stay accurate.
   const mapAfter = attackMap(fenAfter);
   const changed = attackMap(fenBefore).filter((l) => !mapAfter.includes(l));
@@ -77,6 +98,42 @@ export function moveFacts(
   const loose = loosePieces(fenAfter);
   out.push(`Attacked and not safely defended after the move: ${loose.map(looseText).join('; ') || 'none'}.`);
   return { text: out.map((l) => `- ${l}`).join('\n'), ref };
+}
+
+/** The legal move from `fenBefore` that leads to `fenAfter`. */
+function moveBetween(fenBefore: string, fenAfter: string) {
+  const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+  return new Chess(fenBefore).moves({ verbose: true }).find((m) => key(m.after) === key(fenAfter));
+}
+
+/** If the side to move is in check: the squares its king can go to. Otherwise null. */
+function kingEscapes(fen: string): Square[] | null {
+  const chess = new Chess(fen);
+  if (!chess.inCheck()) return null;
+  return [...new Set(chess.moves({ verbose: true }).filter((m) => m.piece === 'k').map((m) => m.to))].sort();
+}
+
+/** "White's king on f3 can go to e3, f4 (other replies: block or capture the checking piece)". */
+function escapeText(fen: string, escapes: Square[]): string {
+  const chess = new Chess(fen);
+  const side = chess.turn();
+  const king = chess.findPiece({ type: 'k', color: side })[0];
+  const others = chess.moves({ verbose: true }).filter((m) => m.piece !== 'k').map((m) => m.san);
+  const where = escapes.length ? `can go only to ${escapes.join(', ')}` : 'cannot move';
+  return `${SIDE[side]}'s king on ${king} ${where}${others.length ? `; other replies: ${others.join(', ')}` : ''}`;
+}
+
+/** The checking side's pieces that cover `square` next to the king, seen through the king itself. */
+function coverers(fen: string, square: Square): string {
+  const chess = new Chess(fen);
+  const side = chess.turn();
+  const king = chess.findPiece({ type: 'k', color: side })[0];
+  chess.remove(king); // a rook or queen behind the king also covers the square it would step to
+  const by = chess.attackers(square, other(side));
+  const occupant = chess.get(square);
+  const list = by.map((s) => `${SIDE[other(side)]} ${LETTER[chess.get(s)!.type]}${s}`);
+  if (occupant && occupant.color === side) list.push(`its own ${NAME[occupant.type]}`);
+  return list.join(', ') || 'nothing';
 }
 
 /** One line per piece: "White Nf3: attacks Pe5, Qd8; defends Bd2". */
