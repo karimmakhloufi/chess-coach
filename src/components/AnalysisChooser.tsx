@@ -7,7 +7,7 @@ const LAST_MODE_KEY = 'chess-review:last-mode';
 type Props = {
   /** Number of positions to analyze (plies + 1). */
   positions: number;
-  /** Shown under the title, e.g. "You vs. Hemadri-IQ · 66 moves". */
+  /** Shown under the title, e.g. "toi contre Hemadri-IQ · 66 coups". */
   subtitle: string;
   onChoose: (mode: AnalysisMode) => void;
   /** Present when a saved analysis exists (Re-analyze): close and keep it. */
@@ -18,19 +18,19 @@ type Props = {
 
 const DETAILS: Record<AnalysisMode, { summary: string; points: string[] }> = {
   quick: {
-    summary: 'A fast first look at the game.',
+    summary: "Un premier coup d'œil rapide sur la partie.",
     points: [
-      'Stockfish thinks 0.3 seconds per move.',
-      'Reliably catches clear blunders and mistakes.',
-      'Close calls (excellent vs. good, inaccuracies) and Great / Brilliant / Miss are less reliable and can change between runs.',
+      'Stockfish réfléchit 0,3 seconde par coup.',
+      'Repère de façon fiable les gaffes et les erreurs nettes.',
+      "Les cas limites (excellent ou bon, imprécisions) et Très bon coup / Brillant / Occasion manquée sont moins fiables et peuvent changer d'une analyse à l'autre.",
     ],
   },
   deep: {
-    summary: 'A thorough review, best for games you want to study.',
+    summary: 'Une analyse complète, idéale pour les parties que tu veux étudier.',
     points: [
-      'Stockfish thinks 2 seconds per move: about 7× more positions searched.',
-      'More trustworthy ratings, including Great / Brilliant / Miss.',
-      'Finds tactics that are several moves deep, so the best-move suggestions are more accurate.',
+      'Stockfish réfléchit 2 secondes par coup : environ 7× plus de positions examinées.',
+      'Des classements plus fiables, y compris Très bon coup / Brillant / Occasion manquée.',
+      'Trouve les tactiques profondes de plusieurs coups : les meilleurs coups suggérés sont plus justes.',
     ],
   },
 };
@@ -38,8 +38,8 @@ const DETAILS: Record<AnalysisMode, { summary: string; points: string[] }> = {
 function estimate(positions: number, mode: AnalysisMode): string {
   const ms = positions * MODES[mode].movetime + (engineStarted() ? 0 : ENGINE_LOAD_MS);
   const secs = ms / 1000;
-  if (secs < 60) return `about ${Math.max(5, Math.round(secs / 5) * 5)} sec`;
-  return `about ${Math.round(secs / 60)} min`;
+  if (secs < 60) return `environ ${Math.max(5, Math.round(secs / 5) * 5)} s`;
+  return `environ ${Math.round(secs / 60)} min`;
 }
 
 /**
@@ -73,7 +73,7 @@ export function AnalysisChooser({ positions, subtitle, onChoose, onCancel, onBac
     <div className="chooser-overlay" role="dialog" aria-modal="true" aria-labelledby="chooser-title">
       <div className="chooser">
         <div className="chooser-top">
-          <h2 id="chooser-title">How should Stockfish analyze this game?</h2>
+          <h2 id="chooser-title">Comment Stockfish doit-il analyser cette partie ?</h2>
           <p className="muted">{subtitle}</p>
         </div>
         <div className="chooser-options">
@@ -85,34 +85,34 @@ export function AnalysisChooser({ positions, subtitle, onChoose, onCancel, onBac
               onClick={() => choose(mode)}
             >
               <span className="chooser-head">
-                <strong>{MODES[mode].label} analysis</strong>
+                <strong>Analyse {MODES[mode].label.toLowerCase()}</strong>
                 <span className="chooser-time">{estimate(positions, mode)}</span>
               </span>
               <span className="chooser-summary">
                 {DETAILS[mode].summary}
-                {last === mode && <span className="chooser-last"> · last used</span>}
+                {last === mode && <span className="chooser-last"> · dernier choix</span>}
               </span>
               <ul>
                 {DETAILS[mode].points.map((p) => (
                   <li key={p}>{p}</li>
                 ))}
               </ul>
-              <span className="chooser-cta">Start {MODES[mode].label.toLowerCase()} analysis →</span>
+              <span className="chooser-cta">Lancer l'analyse {MODES[mode].label.toLowerCase()} →</span>
             </button>
           ))}
         </div>
         <p className="chooser-foot muted">
-          Both use the same engine (Stockfish 19) and are saved, so you only analyze a game once. You
-          can switch later with “Re-analyze”.
+          Les deux utilisent le même moteur (Stockfish 19) et sont enregistrées : tu n'analyses une partie
+          qu'une fois. Tu peux changer plus tard avec « Réanalyser ».
         </p>
         <div className="chooser-actions">
           {onCancel ? (
             <button className="btn" onClick={onCancel}>
-              Cancel, keep the saved analysis
+              Annuler, garder l'analyse enregistrée
             </button>
           ) : (
             <button className="btn btn-ghost" onClick={onBack}>
-              ← Back to games
+              ← Retour aux parties
             </button>
           )}
         </div>

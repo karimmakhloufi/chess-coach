@@ -1,0 +1,369 @@
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { MODELS, USE_PROXY, visibleText, type ChatItem, type Effort, type ModelId } from '../lib/coach/providers';
+import { isHidden, itemsCost } from '../lib/coach/answer';
+import { MAX_QUESTIONS, type Coach, type QuestionKind } from '../lib/coach/useCoach';
+
+type Props = {
+  coach: Coach;
+  /** Name of the selected move, e.g. "12. Bc4", for the quick question. */
+  moveName?: string;
+};
+
+/** Chat with Claude about the game: explanations of ratings, alternatives, plans. */
+export function CoachPanel({ coach, moveName }: Props) {
+  const { items, streaming, status, error, busy, provider, settings, questions } = coach;
+  const full = questions >= MAX_QUESTIONS;
+  const [draft, setDraft] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+  }, [items, streaming, status]);
+
+  const send = (text: string, kind: QuestionKind = 'typed') => {
+    if (busy || !text.trim()) return;
+    coach.ask(text, kind);
+    if (kind === 'typed') setDraft('');
+  };
+
+  const ready = provider !== null;
+  const via = provider === 'api' ? 'Claude API' : provider === 'claude-code' ? 'Claude Code' : null;
+
+  return (
+    <div className="coach">
+      <div className="coach-head">
+        <strong>Coach</strong>
+        {ready && (
+          <span className="muted coach-via">
+            {MODELS[settings.model].label}
+            {via && ` · via ${via}`}
+          </span>
+        )}
+        <span className="coach-head-actions">
+          {items.length > 0 && (
+            <button className="btn btn-small btn-ghost" onClick={coach.reset} title="Commencer une nouvelle conversation">
+              Nouvelle discussion
+            </button>
+          )}
+          {/* Production is locked to Sonnet low: nothing to set. */}
+          {!USE_PROXY && (
+            <button
+              className={`btn btn-small btn-ghost ${showSettings ? 'chip-on' : ''}`}
+              onClick={() => setShowSettings((v) => !v)}
+              title="Comment l'app contacte Claude"
+            >
+              ⚙
+            </button>
+          )}
+        </span>
+      </div>
+
+      {!USE_PROXY && (showSettings || (settings.bridge === false && provider === null)) && (
+        <CoachSettingsForm coach={coach} />
+      )}
+
+      {items.length > 0 && (
+        <div className="coach-log" ref={scroller}>
+          {items.map((item, i) =>
+            isHidden(item) ? null : item.role === 'user' ? (
+              <div key={i} className="coach-msg coach-user">
+                {item.text}
+              </div>
+            ) : item.role === 'assistant' ? (
+              <Fragment key={i}>
+                {visibleText(item.text) && (
+                  <div className="coach-msg coach-claude">
+                    <Markdown text={visibleText(item.text)} />
+                  </div>
+                )}
+                {answerDone(items, i, streaming !== null || status !== null) && <AnswerCost items={items} end={i} />}
+              </Fragment>
+            ) : (
+              <div key={i} className="coach-checks muted">
+                {item.results.map((r) => (
+                  <span key={r.id}>♞ Stockfish a vérifié {r.label}</span>
+                ))}
+              </div>
+            ),
+          )}
+          {streaming !== null && (
+            <div className="coach-msg coach-claude">
+              {visibleText(streaming) ? <Markdown text={visibleText(streaming)} /> : <span className="spinner" />}
+            </div>
+          )}
+          {status && (
+            <div className="coach-checks muted">
+              <span className="spinner" /> {status}
+            </div>
+          )}
+        </div>
+      )}
+      {error && <p className="msg msg-error coach-error">{error}</p>}
+
+      {!busy && moveName && (
+        <div className="coach-quick">
+          <button className="chip" onClick={() => send(`Pourquoi ${moveName} est-il classé ainsi ?`, 'explain')}>
+            Expliquer {moveName}
+          </button>
+          <button
+            className="chip"
+            onClick={() => send(`Qu'aurais-je dû jouer à la place de ${moveName}, et pourquoi ?`, 'better')}
+          >
+            Quoi de mieux ?
+          </button>
+        </div>
+      )}
+      {ready && (
+        <>
+          {full && (
+            <p className="coach-full muted">
+              Cette discussion compte {MAX_QUESTIONS} questions. Commence une nouvelle discussion pour garder des
+              réponses rapides et peu chères (les réponses des boutons rapides restent réutilisées).
+            </p>
+          )}
+          <form
+            className="coach-input"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(draft);
+            }}
+          >
+            <textarea
+              value={draft}
+              rows={3}
+              disabled={full}
+              placeholder={busy ? 'Claude répond…' : 'Pose une question sur ce coup ou la partie…'}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                e.stopPropagation(); // arrow keys move the cursor, not the board
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  send(draft);
+                }
+              }}
+            />
+            {busy ? (
+              <button type="button" className="btn" onClick={coach.stop}>
+                Arrêter
+              </button>
+            ) : (
+              <button type="submit" className="btn" disabled={!draft.trim()}>
+                Envoyer
+              </button>
+            )}
+          </form>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** True when item `i` is the last reply to a question (no more Stockfish rounds after it). */
+function answerDone(items: ChatItem[], i: number, busy: boolean): boolean {
+  const next = items[i + 1];
+  return next ? next.role === 'user' && !next.hidden : !busy;
+}
+
+/** "Haiku 5.5 · 2 calls · $0.004 at API prices" for the answer ending at item `end`. */
+function AnswerCost({ items, end }: { items: ChatItem[]; end: number }) {
+  let start = end;
+  while (start > 0 && !(items[start - 1].role === 'user' && !isHidden(items[start - 1]))) start--;
+  const replies = items.slice(start, end + 1).filter((it) => it.role === 'assistant');
+  const fixes = items.slice(start, end + 1).filter((it) => it.role === 'user' && it.hidden).length;
+  if (replies.some((r) => r.local)) {
+    return <div className="coach-cost muted">D'après l'analyse de l'app · gratuit</div>;
+  }
+  if (replies.some((r) => r.saved)) {
+    return <div className="coach-cost muted">Réponse enregistrée · sans coût</div>;
+  }
+  const answer = items.slice(start, end + 1);
+  const total = itemsCost(answer);
+  const models = [...new Set(replies.map((r) => r.model))];
+  const reviews = answer.filter((it) => it.role !== 'tool' && it.reviewCostUsd !== undefined).length;
+  const calls = replies.length + reviews;
+  return (
+    <div className="coach-cost muted">
+      {models.map((m: ModelId) => MODELS[m].label).join(', ')} · {calls} appel{calls > 1 ? 's' : ''}
+      {total !== undefined && <> · ${total < 0.01 ? total.toFixed(4) : total.toFixed(3)} au prix de l'API</>}
+      {' · '}
+      <span
+        title={`Coups, variantes, évaluations et positions des pièces vérifiés avec Stockfish et l'échiquier${
+          reviews ? ', et une seconde passe a relu le raisonnement' : ''
+        }`}
+      >
+        ✓ {reviews ? 'vérifié et relu' : 'vérifié'}
+        {fixes ? ` (${fixes} correction${fixes > 1 ? 's' : ''})` : ''}
+      </span>
+    </div>
+  );
+}
+
+function CoachSettingsForm({ coach }: { coach: Coach }) {
+  const { settings } = coach;
+
+  return (
+    <div className="coach-settings">
+      <label className="coach-model">
+        <span>Modèle</span>
+        <select
+          value={settings.model}
+          onChange={(e) => coach.saveSettings({ model: e.target.value as ModelId })}
+        >
+          {(Object.keys(MODELS) as ModelId[]).map((m) => (
+            <option key={m} value={m}>
+              {MODELS[m].label} · {MODELS[m].note}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="coach-model">
+        <span>Effort</span>
+        <select
+          value={settings.effort}
+          onChange={(e) => coach.saveSettings({ effort: e.target.value as Effort })}
+        >
+          <option value="low">Faible · le moins cher, réfléchit brièvement</option>
+          <option value="medium">Moyen</option>
+          <option value="high">Élevé · le plus approfondi, le plus cher</option>
+        </select>
+      </label>
+      <label className="coach-option">
+        <input
+          type="checkbox"
+          checked={settings.review}
+          onChange={(e) => coach.saveSettings({ review: e.target.checked })}
+        />
+        <span>
+          <strong>Relire les réponses</strong>
+          <span className="muted"> Une seconde passe relit le raisonnement avant que tu le voies. Plus fiable, environ deux fois plus cher.</span>
+        </span>
+      </label>
+      {!USE_PROXY && <ProviderSettings coach={coach} />}
+    </div>
+  );
+}
+
+/** Dev only: Claude Code bridge or the user's own API key. Production uses the site's backend. */
+function ProviderSettings({ coach }: { coach: Coach }) {
+  const { settings, provider } = coach;
+  const [key, setKey] = useState(settings.apiKey);
+
+  return (
+    <>
+      <label className={`coach-option ${settings.bridge ? '' : 'coach-option-off'}`}>
+        <input
+          type="radio"
+          name="coach-provider"
+          checked={provider === 'claude-code'}
+          disabled={!settings.bridge}
+          onChange={() => coach.saveSettings({ preferred: 'claude-code' })}
+        />
+        <span>
+          <strong>Claude Code sur cet ordinateur</strong>
+          <span className="muted">
+            {settings.bridge === null
+              ? ' Vérification…'
+              : settings.bridge
+                ? ' Utilise ton compte Claude. Fonctionne tant que le serveur de dev (npm run dev) tourne.'
+                : " Indisponible : lance l'app avec npm run dev, avec Claude Code installé et connecté."}
+          </span>
+        </span>
+      </label>
+      <label className="coach-option">
+        <input
+          type="radio"
+          name="coach-provider"
+          checked={provider === 'api'}
+          disabled={!settings.apiKey}
+          onChange={() => coach.saveSettings({ preferred: 'api' })}
+        />
+        <span>
+          <strong>Clé API Claude</strong>
+          <span className="muted"> Facturée sur ton compte Claude Console. Stockée uniquement dans ce navigateur.</span>
+        </span>
+      </label>
+      <form
+        className="coach-key"
+        onSubmit={(e) => {
+          e.preventDefault();
+          coach.saveSettings({ apiKey: key.trim(), preferred: key.trim() ? 'api' : 'claude-code' });
+        }}
+      >
+        <input
+          type="password"
+          value={key}
+          placeholder="sk-ant-…"
+          autoComplete="off"
+          onChange={(e) => setKey(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+        <button type="submit" className="btn btn-small" disabled={key.trim() === settings.apiKey}>
+          Enregistrer
+        </button>
+        {settings.apiKey && (
+          <button
+            type="button"
+            className="btn btn-small btn-ghost"
+            onClick={() => {
+              setKey('');
+              coach.saveSettings({ apiKey: '', preferred: 'claude-code' });
+            }}
+          >
+            Supprimer
+          </button>
+        )}
+      </form>
+    </>
+  );
+}
+
+/** Minimal Markdown: paragraphs, "- " bullet lists and **bold**. */
+function Markdown({ text }: { text: string }) {
+  // Group consecutive lines into paragraphs and bullet lists.
+  const groups: { list: boolean; lines: string[] }[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) {
+      groups.push({ list: false, lines: [] });
+      continue;
+    }
+    const bullet = /^\s*[-*] /.test(line);
+    const last = groups.at(-1);
+    if (last && last.list === bullet && last.lines.length) last.lines.push(line);
+    else groups.push({ list: bullet, lines: [line] });
+  }
+  return (
+    <>
+      {groups
+        .filter((g) => g.lines.length)
+        .map((g, i) =>
+          g.list ? (
+            <ul key={i}>
+              {g.lines.map((l, j) => (
+                <li key={j}>{inline(l.replace(/^\s*[-*] /, ''))}</li>
+              ))}
+            </ul>
+          ) : (
+            <p key={i}>
+              {g.lines.map((l, j) => (
+                <Fragment key={j}>
+                  {j > 0 && <br />}
+                  {inline(l)}
+                </Fragment>
+              ))}
+            </p>
+          ),
+        )}
+    </>
+  );
+}
+
+function inline(text: string): ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+      <strong key={i}>{part.slice(2, -2)}</strong>
+    ) : (
+      <Fragment key={i}>{part}</Fragment>
+    ),
+  );
+}

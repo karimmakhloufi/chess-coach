@@ -60,11 +60,31 @@ export function EvalGraph({ analysis, plies, index, onSelect }: Props) {
     <div
       className="eval-graph"
       ref={wrapRef}
-      onMouseMove={(e) => setHover(indexFromEvent(e.clientX))}
-      onMouseLeave={() => setHover(null)}
+      // Mouse: hover shows the tip, click jumps. Touch/pen: press and slide to scrub through the game.
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse') return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const i = indexFromEvent(e.clientX);
+        setHover(i);
+        onSelect(i);
+      }}
+      onPointerMove={(e) => {
+        if (e.pointerType === 'mouse') return setHover(indexFromEvent(e.clientX));
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const i = indexFromEvent(e.clientX);
+        setHover(i);
+        if (i !== index) onSelect(i);
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType !== 'mouse') setHover(null);
+      }}
+      onPointerCancel={() => setHover(null)}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') setHover(null);
+      }}
       onClick={(e) => onSelect(indexFromEvent(e.clientX))}
       role="img"
-      aria-label="Evaluation graph: White's winning chances over the game"
+      aria-label="Graphique d'évaluation : chances de gain des Blancs au fil de la partie"
     >
       <svg width={width} height={HEIGHT} style={{ display: 'block' }}>
         <rect width={width} height={HEIGHT} fill="var(--graph-black)" />
@@ -115,7 +135,7 @@ export function EvalGraph({ analysis, plies, index, onSelect }: Props) {
           <strong>
             {hoveredPly
               ? `${hoveredPly.moveNumber}${hoveredPly.color === 'w' ? '.' : '...'} ${hoveredPly.san}`
-              : 'Start'}
+              : 'Départ'}
           </strong>{' '}
           {formatScore(hovered.white)}
           {hoveredMove && (

@@ -61,8 +61,8 @@ export type AnalysisMode = 'quick' | 'deep';
  * positions early. Deep: ~3M nodes per position, more than a single-threaded depth-20 search.
  */
 export const MODES: Record<AnalysisMode, { label: string; depth: number; movetime: number; multiPv: number }> = {
-  quick: { label: 'Quick', depth: 30, movetime: 300, multiPv: 2 },
-  deep: { label: 'Deep', depth: 30, movetime: 2000, multiPv: 2 },
+  quick: { label: 'Express', depth: 30, movetime: 300, multiPv: 2 },
+  deep: { label: 'Approfondie', depth: 30, movetime: 2000, multiPv: 2 },
 };
 
 /** Trying your own moves: 1 s per position, fast enough to feel interactive. */

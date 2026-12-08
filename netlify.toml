@@ -1,0 +1,17 @@
+# Netlify: builds the static app and serves the coach backend (netlify/edge-functions/coach.ts).
+# The only setting to add in the Netlify UI is the ANTHROPIC_API_KEY environment variable.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# The multi-threaded Stockfish build needs SharedArrayBuffer, which browsers only allow on
+# cross-origin isolated pages (same headers as the dev server in vite.config.ts).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "require-corp"

@@ -15,7 +15,7 @@ export function EvalBar({ evaluation, orientation }: Props) {
     <div
       className={`eval-bar ${orientation === 'black' ? 'eval-bar-flipped' : ''}`}
       role="img"
-      aria-label={evaluation ? `Evaluation ${formatScore(evaluation.white)}` : 'Evaluation pending'}
+      aria-label={evaluation ? `Évaluation ${formatScore(evaluation.white)}` : 'Évaluation en attente'}
     >
       <div className="eval-bar-white" style={{ height: `${whiteWin}%` }} />
       {evaluation && (

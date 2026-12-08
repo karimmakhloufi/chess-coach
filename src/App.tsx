@@ -20,7 +20,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Chess Review</h1>
+        <h1>Analyse de parties d'échecs</h1>
       </header>
       <main>
         {/* Picker stays mounted (hidden) so going back keeps the month and filter. */}

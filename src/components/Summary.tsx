@@ -32,7 +32,7 @@ export function Summary({ game, analysis, plies }: Props) {
       </thead>
       <tbody>
         <tr className="summary-acc">
-          <td>Accuracy</td>
+          <td>Précision</td>
           <td>{fmt(analysis.accuracy.white)}</td>
           <td>{fmt(analysis.accuracy.black)}</td>
         </tr>

@@ -18,7 +18,7 @@ export function MoveInfo({ analysis, plies, index, analyzing, startText }: Props
   if (index === 0) {
     return (
       <div className="move-info muted">
-        {startText ?? 'Starting position. Step through the moves to see each rating, or drag (or click) a piece to try your own move.'}
+        {startText ?? 'Position de départ. Parcours les coups pour voir leur classement, ou fais glisser (ou clique sur) une pièce pour essayer ton propre coup.'}
       </div>
     );
   }
@@ -28,7 +28,7 @@ export function MoveInfo({ analysis, plies, index, analyzing, startText }: Props
   const name = `${ply.moveNumber}${ply.color === 'w' ? '.' : '...'} ${ply.san}`;
 
   if (!move || !evalAfter) {
-    return <div className="move-info muted">{name}: {analyzing ? 'analyzing…' : 'not analyzed yet.'}</div>;
+    return <div className="move-info muted">{name}: {analyzing ? 'analyse en cours…' : 'pas encore analysé.'}</div>;
   }
 
   const c = CLASSIFICATIONS[move.classification];
@@ -40,23 +40,23 @@ export function MoveInfo({ analysis, plies, index, analyzing, startText }: Props
       <div className="move-info-head">
         <ClassBadge value={move.classification} size={22} />
         <span>
-          <strong>{ply.san}</strong> is {/^[aeiou]/i.test(c.label) ? 'an' : 'a'}{' '}
-          <strong style={{ color: c.color }}>{c.label.toLowerCase()}</strong>
+          <strong>{ply.san}</strong> :{' '}
+          <strong style={{ color: c.color }}>{c.label}</strong>
         </span>
         <span className="move-info-eval">{formatScore(evalAfter.white)}</span>
       </div>
       <p className="move-info-desc muted">{c.description}</p>
       {showBest && (
         <p className="move-info-best">
-          Best was <strong>{move.bestSan}</strong>
+          Le meilleur coup était <strong>{move.bestSan}</strong>
           {move.winLoss >= 1 && (
-            <span className="muted"> · you lost {Math.round(move.winLoss)}% winning chances</span>
+            <span className="muted"> · tu as perdu {Math.round(move.winLoss)} % de chances de gain</span>
           )}
         </p>
       )}
       {move.bestLineSan.length > 1 && (
         <p className="move-info-line muted">
-          Engine line: {formatLine(ply, move.bestLineSan)}
+          Variante du moteur : {formatLine(ply, move.bestLineSan)}
         </p>
       )}
     </div>

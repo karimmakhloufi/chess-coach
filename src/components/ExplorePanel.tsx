@@ -13,28 +13,28 @@ type Props = {
 export function ExplorePanel({ explorer, basePly }: Props) {
   const { plies, moves, index, evals, fens } = explorer;
   const here = evals[index];
-  const sideToMove = fens[index]?.split(' ')[1] === 'w' ? 'White' : 'Black';
+  const sideToMove = fens[index]?.split(' ')[1] === 'w' ? 'les Blancs' : 'les Noirs';
   const reply = here?.lines[0] ? uciLineToSan(fens[index], here.lines[0].pv.slice(0, 1))[0] : undefined;
 
   return (
     <div className="explore">
       <div className="explore-head">
-        <strong>Your variation</strong>
-        <button className="btn btn-small" onClick={explorer.exit} title="Back to the game (Esc)">
-          Back to game
+        <strong>Ta variante</strong>
+        <button className="btn btn-small" onClick={explorer.exit} title="Retour à la partie (Échap)">
+          Retour à la partie
         </button>
       </div>
       <p className="explore-from muted">
-        Branching off after{' '}
-        {basePly ? `${basePly.moveNumber}${basePly.color === 'w' ? '.' : '...'} ${basePly.san}` : 'the start'}.
-        These moves aren't from the game.
+        Variante après{' '}
+        {basePly ? `${basePly.moveNumber}${basePly.color === 'w' ? '.' : '...'} ${basePly.san}` : 'la position de départ'}.
+        Ces coups ne viennent pas de la partie.
       </p>
 
       <div className="explore-line">
         <button
           className={`explore-move ${index === 0 ? 'move-on' : ''}`}
           onClick={() => explorer.go(0)}
-          title="Position before your first move"
+          title="Position avant ton premier coup"
         >
           ⌂
         </button>
@@ -57,17 +57,17 @@ export function ExplorePanel({ explorer, basePly }: Props) {
 
       <p className="explore-reply">
         {here?.terminal === 'checkmate' ? (
-          <>Checkmate.</>
+          <>Échec et mat.</>
         ) : here?.terminal === 'draw' ? (
-          <>Draw.</>
+          <>Nulle.</>
         ) : reply ? (
           <>
-            Best for {sideToMove} here: <strong>{reply}</strong>{' '}
+            Meilleur coup pour {sideToMove} ici : <strong>{reply}</strong>{' '}
             <span className="muted">({formatScore(here!.white)})</span>
-            <span className="arrow-key" title="Shown as a blue arrow on the board" />
+            <span className="arrow-key" title="Affiché par une flèche bleue sur l'échiquier" />
           </>
         ) : (
-          <span className="muted">Stockfish is thinking…</span>
+          <span className="muted">Stockfish réfléchit…</span>
         )}
       </p>
     </div>

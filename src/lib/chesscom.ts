@@ -34,8 +34,8 @@ const DRAW_RESULTS = new Set([
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
-  if (res.status === 404) throw new Error('Player not found on chess.com');
-  if (!res.ok) throw new Error(`chess.com returned ${res.status}`);
+  if (res.status === 404) throw new Error('Joueur introuvable sur chess.com');
+  if (!res.ok) throw new Error(`chess.com a renvoyé l'erreur ${res.status}`);
   return res.json() as Promise<T>;
 }
 
@@ -57,10 +57,11 @@ export async function fetchMonthGames(archiveUrl: string): Promise<ChessComGame[
 
 export function archiveLabel(archiveUrl: string): string {
   const [year, month] = archiveUrl.split('/').slice(-2).map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString('en-US', {
+  const label = new Date(year, month - 1, 1).toLocaleDateString('fr-FR', {
     month: 'long',
     year: 'numeric',
   });
+  return label[0].toUpperCase() + label.slice(1);
 }
 
 export function userColor(game: ChessComGame, username: string): 'white' | 'black' {
@@ -72,9 +73,34 @@ export function outcomeFor(player: ChessComPlayer): Outcome {
   return DRAW_RESULTS.has(player.result) ? 'draw' : 'loss';
 }
 
-/** Human-readable reason the game ended, e.g. "checkmate", "resignation". */
-export function endReason(game: ChessComGame): string {
+/** French names of chess.com's time classes, for the interface. */
+export const TIME_CLASS_FR: Record<ChessComGame['time_class'], string> = {
+  rapid: 'rapide',
+  blitz: 'blitz',
+  bullet: 'bullet',
+  daily: 'quotidienne',
+};
+
+const END_FR: Record<string, string> = {
+  checkmated: 'échec et mat',
+  resigned: 'abandon',
+  timeout: 'dépassement de temps',
+  abandoned: 'déconnexion',
+  agreed: 'accord mutuel',
+  repetition: 'répétition',
+  stalemate: 'pat',
+  insufficient: 'matériel insuffisant',
+  '50move': 'règle des 50 coups',
+  timevsinsufficient: 'temps contre matériel insuffisant',
+};
+
+/**
+ * Human-readable reason the game ended, e.g. "échec et mat", "abandon". In French for the
+ * interface; the coach's game context (sent to Claude) uses English.
+ */
+export function endReason(game: ChessComGame, lang: 'fr' | 'en' = 'fr'): string {
   const loser = game.white.result === 'win' ? game.black : game.white;
+  if (lang === 'fr') return END_FR[loser.result] ?? loser.result;
   const map: Record<string, string> = {
     checkmated: 'checkmate',
     resigned: 'resignation',
@@ -90,9 +116,10 @@ export function endReason(game: ChessComGame): string {
   return map[loser.result] ?? loser.result;
 }
 
-export function formatTimeControl(tc: string): string {
+export function formatTimeControl(tc: string, lang: 'fr' | 'en' = 'fr'): string {
   if (tc.includes('/')) {
     const days = Number(tc.split('/')[1]) / 86400;
+    if (lang === 'fr') return `${days} jour${days === 1 ? '' : 's'}`;
     return `${days} day${days === 1 ? '' : 's'}`;
   }
   const [base, inc] = tc.split('+').map(Number);

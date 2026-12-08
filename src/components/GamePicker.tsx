@@ -6,6 +6,7 @@ import {
   fetchMonthGames,
   formatTimeControl,
   outcomeFor,
+  TIME_CLASS_FR,
   userColor,
   type ChessComGame,
 } from '../lib/chesscom';
@@ -13,6 +14,7 @@ import { loadSummaries, type AnalysisSummary } from '../lib/storage';
 
 type TimeFilter = 'all' | 'rapid' | 'blitz' | 'bullet' | 'daily';
 const FILTERS: TimeFilter[] = ['all', 'rapid', 'blitz', 'bullet', 'daily'];
+const FILTER_LABEL: Record<TimeFilter, string> = { all: 'toutes', ...TIME_CLASS_FR };
 
 type Props = {
   username: string;
@@ -92,15 +94,15 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
         }}
       >
         <label className="field">
-          <span>Chess.com username</span>
+          <span>Pseudo chess.com</span>
           <input value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
         </label>
         <button type="submit" className="btn">
-          Load
+          Charger
         </button>
         {archives.length > 0 && (
           <label className="field">
-            <span>Month</span>
+            <span>Mois</span>
             <select value={month} onChange={(e) => setMonth(e.target.value)}>
               {archives.map((a) => (
                 <option key={a} value={a}>
@@ -121,7 +123,7 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
             className={`chip ${filter === f ? 'chip-on' : ''}`}
             onClick={() => setFilter(f)}
           >
-            {f[0].toUpperCase() + f.slice(1)}
+            {FILTER_LABEL[f][0].toUpperCase() + FILTER_LABEL[f].slice(1)}
             <span className="chip-count">
               {f === 'all' ? games.length : games.filter((g) => g.time_class === f).length}
             </span>
@@ -130,9 +132,9 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
       </div>
 
       {error && <p className="msg msg-error">{error}</p>}
-      {loading && <p className="msg">Loading…</p>}
+      {loading && <p className="msg">Chargement…</p>}
       {!loading && !error && visible.length === 0 && (
-        <p className="msg">No {filter === 'all' ? '' : filter + ' '}games this month.</p>
+        <p className="msg">Aucune partie{filter === 'all' ? '' : ' ' + FILTER_LABEL[filter]} ce mois-ci.</p>
       )}
 
       <ul className="game-list">
@@ -147,9 +149,9 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
             <li key={g.uuid}>
               <button className="game-row" onClick={() => onSelect(g)}>
                 <span className={`result result-${outcome}`}>
-                  {outcome === 'win' ? 'W' : outcome === 'loss' ? 'L' : 'D'}
+                  {outcome === 'win' ? 'V' : outcome === 'loss' ? 'D' : 'N'}
                 </span>
-                <span className={`color-dot color-${color}`} title={`You played ${color}`} />
+                <span className={`color-dot color-${color}`} title={`Tu jouais les ${color === 'white' ? 'Blancs' : 'Noirs'}`} />
                 <span className="opp">
                   <strong>{opp.username}</strong> <span className="muted">({opp.rating})</span>
                 </span>
@@ -158,19 +160,19 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
                   {summary?.complete && myAccuracy !== undefined ? (
                     <span
                       className="analyzed-tag"
-                      title={`Your accuracy · ${summary.mode === 'quick' ? 'quick' : 'deep'} analysis`}
+                      title={`Ta précision · analyse ${summary.mode === 'quick' ? 'express' : 'approfondie'}`}
                     >
-                      {myAccuracy.toFixed(1)}%{summary.mode === 'quick' && <span className="analyzed-mode"> Q</span>}
+                      {myAccuracy.toFixed(1)}%{summary.mode === 'quick' && <span className="analyzed-mode"> E</span>}
                     </span>
                   ) : summary ? (
-                    <span className="analyzed-tag analyzed-partial" title="Analysis started, not finished">
-                      partial
+                    <span className="analyzed-tag analyzed-partial" title="Analyse commencée, pas terminée">
+                      partielle
                     </span>
                   ) : null}
                 </span>
                 <span className="muted">{formatTimeControl(g.time_control)}</span>
                 <span className="muted date">
-                  {new Date(g.end_time * 1000).toLocaleDateString('en-US', {
+                  {new Date(g.end_time * 1000).toLocaleDateString('fr-FR', {
                     month: 'short',
                     day: 'numeric',
                     hour: 'numeric',

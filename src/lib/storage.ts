@@ -3,6 +3,7 @@
 // to the rating rules apply to old games without re-running Stockfish.
 
 import type { AnalysisMode, PositionEval } from './analysis';
+import type { ChatItem, ModelId } from './coach/providers';
 
 export type StoredAnalysis = {
   /** chess.com game uuid */
@@ -28,13 +29,18 @@ export function modeOf(record: Pick<StoredAnalysis, 'mode' | 'movetime'>): Analy
 
 const DB_NAME = 'chess-review';
 const STORE = 'analyses';
+const COACH_STORE = 'coach';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function db(): Promise<IDBDatabase> {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const names = req.result.objectStoreNames;
+      if (!names.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' });
+      if (!names.contains(COACH_STORE)) req.result.createObjectStore(COACH_STORE, { keyPath: 'id' });
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -44,8 +50,9 @@ function db(): Promise<IDBDatabase> {
 async function run<T>(
   mode: IDBTransactionMode,
   fn: (store: IDBObjectStore) => IDBRequest<T>,
+  storeName = STORE,
 ): Promise<T> {
-  const store = (await db()).transaction(STORE, mode).objectStore(STORE);
+  const store = (await db()).transaction(storeName, mode).objectStore(storeName);
   return new Promise((resolve, reject) => {
     const req = fn(store);
     req.onsuccess = () => resolve(req.result);
@@ -69,4 +76,28 @@ export async function deleteAnalysis(id: string): Promise<void> {
 export async function loadSummaries(): Promise<Map<string, AnalysisSummary>> {
   const all = await run('readonly', (s) => s.getAll() as IDBRequest<StoredAnalysis[]>);
   return new Map(all.map((a) => [a.id, { id: a.id, complete: a.complete, accuracy: a.accuracy, mode: modeOf(a) }]));
+}
+
+// ---------- Coach conversations ----------
+
+/** A saved answer to a quick question, reused instead of asking Claude again. */
+export type SavedAnswer = { text: string; model: ModelId };
+
+export type StoredCoach = {
+  /** chess.com game uuid */
+  id: string;
+  /** The game summary the conversation was started with (kept so it stays identical). */
+  context: string | null;
+  items: ChatItem[];
+  /** Answers to the quick buttons, keyed by question and position. */
+  saved: Record<string, SavedAnswer>;
+  updatedAt: number;
+};
+
+export function loadCoach(id: string): Promise<StoredCoach | undefined> {
+  return run('readonly', (s) => s.get(id) as IDBRequest<StoredCoach | undefined>, COACH_STORE);
+}
+
+export async function saveCoach(record: StoredCoach): Promise<void> {
+  await run('readwrite', (s) => s.put(record), COACH_STORE);
 }

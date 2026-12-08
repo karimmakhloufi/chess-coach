@@ -10,11 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "chess.js": "^1.4.0",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
     "react-dom": "^19.3.1",
-    "stockfish": "^19.0.1"
+    "stockfish": "19.0.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

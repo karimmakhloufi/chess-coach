@@ -18,31 +18,81 @@ export type SearchOptions = {
   multiPv?: number;
 };
 
-const FULL_ENGINE = '/stockfish/stockfish-19.js';
-const LITE_ENGINE = '/stockfish/stockfish-19-lite-single.js';
+// The full engine's 99 MB .wasm comes from a CDN (too big and costly to host ourselves);
+// unpkg sends the CORS + Cross-Origin-Resource-Policy headers COEP requires. The .js must
+// stay same-origin (workers can't load cross-origin scripts); it reads the wasm URL from
+// its #hash and passes it on to its thread workers. Keep the version in step with the
+// exact "stockfish" version pinned in package.json.
+const FULL_WASM = 'https://unpkg.com/stockfish@19.0.1/bin/stockfish-19.wasm';
+const FULL_ENGINE = `/stockfish/stockfish-19.js#${encodeURIComponent(FULL_WASM)}`;
+const LITE = { url: '/stockfish/stockfish-19-lite-single.js', name: 'Stockfish 19 lite', threads: 1, hash: 32 };
 
-/** Full multi-threaded engine when the page is cross-origin isolated, otherwise the lite one. */
+/**
+ * If the full engine has not answered by then (CDN down or very slow), use the lite one.
+ * A failed wasm download is silent: the worker raises no error, it just never answers.
+ */
+const FULL_START_TIMEOUT = 120_000;
+
+/**
+ * Full multi-threaded engine when the page is cross-origin isolated, otherwise the lite one.
+ * Switched to the lite one in place if the full engine cannot be loaded.
+ */
 export const ENGINE_INFO = (() => {
   const multi = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
   const cores = navigator.hardwareConcurrency || 4;
   return multi
     ? { url: FULL_ENGINE, name: 'Stockfish 19', threads: Math.max(1, Math.min(12, cores - 2)), hash: 256 }
-    : { url: LITE_ENGINE, name: 'Stockfish 19 lite', threads: 1, hash: 32 };
+    : { ...LITE };
 })();
 
+/** Checked once for all engines: is the CDN serving the full engine's wasm? */
+let fullReachable: Promise<boolean> | null = null;
+function checkFullReachable(): Promise<boolean> {
+  fullReachable ??= fetch(FULL_WASM, { method: 'HEAD', signal: AbortSignal.timeout(15_000) })
+    .then((r) => r.ok)
+    .catch(() => false);
+  return fullReachable;
+}
+
+function useLiteEngine(reason: string) {
+  if (ENGINE_INFO.url === LITE.url) return;
+  console.warn(`Full Stockfish unavailable (${reason}), using the lite engine.`);
+  Object.assign(ENGINE_INFO, LITE);
+}
+
 export class Engine {
-  private worker: Worker;
+  private worker!: Worker;
   private listeners = new Set<(line: string) => void>();
   private ready: Promise<void>;
   private chain: Promise<unknown> = Promise.resolve();
   private multiPv = 1;
 
   constructor() {
-    this.worker = new Worker(ENGINE_INFO.url);
+    this.ready = this.start();
+  }
+
+  /** Starts the full engine, falling back to the lite one if its wasm cannot be loaded. */
+  private async start() {
+    if (ENGINE_INFO.url !== LITE.url) {
+      if (!(await checkFullReachable())) useLiteEngine('CDN unreachable');
+      else {
+        this.spawn(ENGINE_INFO.url);
+        const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), FULL_START_TIMEOUT));
+        if ((await Promise.race([this.handshake(), timeout])) !== 'timeout') return;
+        this.worker.terminate();
+        this.listeners.clear();
+        useLiteEngine('no answer');
+      }
+    }
+    this.spawn(ENGINE_INFO.url);
+    await this.handshake();
+  }
+
+  private spawn(url: string) {
+    this.worker = new Worker(url);
     this.worker.onmessage = (e: MessageEvent<string>) => {
       for (const l of this.listeners) l(String(e.data));
     };
-    this.ready = this.handshake();
   }
 
   private send(cmd: string) {
