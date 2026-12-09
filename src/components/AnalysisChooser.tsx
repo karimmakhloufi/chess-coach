@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { ENGINE_LOAD_MS, MODES, type AnalysisMode } from '../lib/analysis';
-import { engineStarted } from '../lib/engine';
+import { MODES, type AnalysisMode } from '../lib/analysis';
+import { getEngineLoad } from '../lib/engine';
+import { engineLoadMsLeft } from './EngineDownload';
 
 const LAST_MODE_KEY = 'chess-review:last-mode';
 
@@ -36,7 +37,7 @@ const DETAILS: Record<AnalysisMode, { summary: string; points: string[] }> = {
 };
 
 function estimate(positions: number, mode: AnalysisMode): string {
-  const ms = positions * MODES[mode].movetime + (engineStarted() ? 0 : ENGINE_LOAD_MS);
+  const ms = positions * MODES[mode].movetime + engineLoadMsLeft(getEngineLoad());
   const secs = ms / 1000;
   if (secs < 60) return `environ ${Math.max(5, Math.round(secs / 5) * 5)} s`;
   return `environ ${Math.round(secs / 60)} min`;

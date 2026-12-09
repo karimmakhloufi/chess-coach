@@ -32,6 +32,12 @@ export function GamePicker({ username, onUsernameChange, onSelect, refreshKey }:
   }, [refreshKey]);
 
   const [draft, setDraft] = useState(username);
+  // Follow a username set from outside (the onboarding's last step).
+  const [shownUsername, setShownUsername] = useState(username);
+  if (username !== shownUsername) {
+    setShownUsername(username);
+    setDraft(username);
+  }
   const [archives, setArchives] = useState<string[]>([]);
   const [month, setMonth] = useState<string>('');
   const [games, setGames] = useState<ChessComGame[]>([]);

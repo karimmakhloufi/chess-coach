@@ -13,6 +13,7 @@ import {
 import { formatClock, parseGame, type Ply } from "../lib/game";
 import { MODES, type GameAnalysis } from "../lib/analysis";
 import { ENGINE_INFO } from "../lib/engine";
+import { EngineDownload, useEngineLoad } from "./EngineDownload";
 import { useExplorer } from "../lib/useExplorer";
 import { useGameAnalysis } from "../lib/useGameAnalysis";
 import { boardFor } from "../lib/coach/board";
@@ -58,6 +59,8 @@ export function GameViewer({ game, username, onBack }: Props) {
     reanalyze,
     cancelChoice,
   } = useGameAnalysis(game.uuid, parsed);
+  // The first analysis waits for Stockfish to download and start: show that first.
+  const engineReady = useEngineLoad().phase === "ready";
 
   const explorer = useExplorer(parsed, analysis.evals);
   const exploring = explorer.active;
@@ -450,7 +453,8 @@ export function GameViewer({ game, username, onBack }: Props) {
               onBack={onBack}
             />
           )}
-          {phase === "running" && mode && !error && (
+          {phase === "running" && mode && !error && !engineReady && <EngineDownload />}
+          {phase === "running" && mode && !error && engineReady && (
             <div className="progress" aria-live="polite">
               <div className="progress-text">
                 Analyse {MODES[mode].label.toLowerCase()} avec {ENGINE_INFO.name}

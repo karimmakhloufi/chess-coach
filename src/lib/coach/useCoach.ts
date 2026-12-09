@@ -23,8 +23,6 @@ const MODEL_STORAGE = 'chess-review:coach-model';
 const EFFORT_STORAGE = 'chess-review:coach-effort';
 const REVIEW_STORAGE = 'chess-review:coach-review';
 
-/** Questions per chat: every question resends the whole chat, so long chats get slow and costly. */
-export const MAX_QUESTIONS = 12;
 
 /** The quick buttons (answers saved and reused) or a typed question. */
 export type QuestionKind = 'explain' | 'better' | 'typed';
@@ -103,7 +101,6 @@ export function useCoach(gameId: string, getContext: () => string, getBoard: () 
 
   const busy = streaming !== null || status !== null;
   const provider = activeProvider(settings);
-  const questions = items.filter((i) => i.role === 'user' && !i.hidden).length;
 
   const ask = useCallback(
     async (question: string, kind: QuestionKind = 'typed') => {
@@ -144,8 +141,6 @@ export function useCoach(gameId: string, getContext: () => string, getBoard: () 
         persist(next);
         return;
       }
-      if (questions >= MAX_QUESTIONS) return;
-
       context.current ??= getContext();
       const client =
         provider === 'proxy' ? apiProvider(null) : provider === 'api' ? apiProvider(settings.apiKey) : claudeCodeProvider;
@@ -165,7 +160,7 @@ export function useCoach(gameId: string, getContext: () => string, getBoard: () 
         if (!ctrl.signal.aborted) setError(errorMessage(e));
       }
     },
-    [provider, settings, items, questions, getContext, getBoard, persist],
+    [provider, settings, items, getContext, getBoard, persist],
   );
 
   const stop = useCallback(() => {
@@ -206,7 +201,7 @@ export function useCoach(gameId: string, getContext: () => string, getBoard: () 
     [],
   );
 
-  return { items, streaming, status, error, busy, provider, settings, questions, ask, stop, reset, saveSettings };
+  return { items, streaming, status, error, busy, provider, settings, ask, stop, reset, saveSettings };
 }
 
 export type Coach = ReturnType<typeof useCoach>;

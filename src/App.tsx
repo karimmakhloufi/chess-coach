@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ApiCost } from './components/ApiCost';
 import { GamePicker } from './components/GamePicker';
 import { GameViewer } from './components/GameViewer';
+import { isFirstVisit, Onboarding } from './components/Onboarding';
 import type { ChessComGame } from './lib/chesscom';
 
 const USERNAME_KEY = 'chess-review:username';
@@ -11,6 +12,7 @@ export default function App() {
   const [username, setUsername] = useState(() => localStorage.getItem(USERNAME_KEY) ?? '');
   const [game, setGame] = useState<ChessComGame | null>(null);
   const [listVersion, setListVersion] = useState(0); // refresh 'analyzed' badges after viewing a game
+  const [onboarding, setOnboarding] = useState(() => isFirstVisit(!!username));
 
   const changeUsername = (u: string) => {
     localStorage.setItem(USERNAME_KEY, u);
@@ -45,6 +47,14 @@ export default function App() {
         )}
       </main>
       <ApiCost />
+      {onboarding && (
+        <Onboarding
+          onDone={(u) => {
+            if (u) changeUsername(u);
+            setOnboarding(false);
+          }}
+        />
+      )}
     </div>
   );
 }

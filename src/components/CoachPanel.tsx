@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MODELS, USE_PROXY, visibleText, type ChatItem, type Effort, type ModelId } from '../lib/coach/providers';
 import { isHidden, itemsCost } from '../lib/coach/answer';
-import { MAX_QUESTIONS, type Coach, type QuestionKind } from '../lib/coach/useCoach';
+import { type Coach, type QuestionKind } from '../lib/coach/useCoach';
 import { findMoveLinks, type LineRoot, type LineTarget, type MoveLink } from '../lib/coach/lines';
 
 type Props = {
@@ -15,8 +15,7 @@ type Props = {
 
 /** Chat with Claude about the game: explanations of ratings, alternatives, plans. */
 export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
-  const { items, streaming, status, error, busy, provider, settings, questions } = coach;
-  const full = questions >= MAX_QUESTIONS;
+  const { items, streaming, status, error, busy, provider, settings } = coach;
   const [draft, setDraft] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -120,12 +119,6 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
       )}
       {ready && (
         <>
-          {full && (
-            <p className="coach-full muted">
-              Cette discussion compte {MAX_QUESTIONS} questions. Commence une nouvelle discussion pour garder des
-              réponses rapides et peu chères (les réponses des boutons rapides restent réutilisées).
-            </p>
-          )}
           <form
             className="coach-input"
             onSubmit={(e) => {
@@ -136,7 +129,6 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
             <textarea
               value={draft}
               rows={3}
-              disabled={full}
               placeholder={busy ? 'Claude répond…' : 'Pose une question sur ce coup ou la partie…'}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {

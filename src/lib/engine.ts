@@ -28,10 +28,39 @@ const FULL_ENGINE = `/stockfish/stockfish-19.js#${encodeURIComponent(FULL_WASM)}
 const LITE = { url: '/stockfish/stockfish-19-lite-single.js', name: 'Stockfish 19 lite', threads: 1, hash: 32 };
 
 /**
- * If the full engine has not answered by then (CDN down or very slow), use the lite one.
- * A failed wasm download is silent: the worker raises no error, it just never answers.
+ * If the full engine shows no sign of life for this long (no download progress, no answer),
+ * use the lite one: the CDN is down or stalled. A failed wasm download is silent: the worker
+ * raises no error, it just never answers. Measured from the last progress, so a slow but
+ * moving download is never cut off.
  */
-const FULL_START_TIMEOUT = 120_000;
+const FULL_STALL_TIMEOUT = 120_000;
+
+/**
+ * Loading of the analysis engine (`getEngine`), for the UI: the full engine's wasm is ~99 MB,
+ * downloaded once and then served by the browser cache.
+ * checking: is the CDN reachable · downloading: wasm on its way · starting: compiling and
+ * answering the UCI handshake · ready: searches can run.
+ */
+export type EngineLoad =
+  | { phase: 'idle' | 'checking' | 'starting' | 'ready' }
+  | { phase: 'downloading'; loaded: number; total: number; bytesPerSec: number };
+
+let load: EngineLoad = { phase: 'idle' };
+const loadListeners = new Set<() => void>();
+function setLoad(next: EngineLoad) {
+  load = next;
+  for (const l of loadListeners) l();
+}
+export function getEngineLoad(): EngineLoad {
+  return load;
+}
+export function subscribeEngineLoad(listener: () => void): () => void {
+  loadListeners.add(listener);
+  return () => loadListeners.delete(listener);
+}
+
+/** The worker's own download progress messages (stockfish.js, through a MessagePort). */
+type WasmProgress = { percent: number; loaded: number; total: number; speedBytesPerSec: number };
 
 /**
  * Full multi-threaded engine when the page is cross-origin isolated, otherwise the lite one.
@@ -66,19 +95,29 @@ export class Engine {
   private ready: Promise<void>;
   private chain: Promise<unknown> = Promise.resolve();
   private multiPv = 1;
+  /** Last download progress or engine output, for the stall timeout. */
+  private lastSign = Date.now();
 
-  constructor() {
-    this.ready = this.start();
+  /**
+   * @param tracked reports its loading through `getEngineLoad` (the analysis engine).
+   * @param after an engine to let finish loading first, so the wasm comes from the browser
+   *   cache instead of a second parallel download.
+   */
+  constructor(
+    private tracked = false,
+    after?: Engine,
+  ) {
+    this.ready = (after ? after.ready.catch(() => undefined) : Promise.resolve()).then(() => this.start());
   }
 
   /** Starts the full engine, falling back to the lite one if its wasm cannot be loaded. */
   private async start() {
     if (ENGINE_INFO.url !== LITE.url) {
+      if (this.tracked) setLoad({ phase: 'checking' });
       if (!(await checkFullReachable())) useLiteEngine('CDN unreachable');
       else {
         this.spawn(ENGINE_INFO.url);
-        const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), FULL_START_TIMEOUT));
-        if ((await Promise.race([this.handshake(), timeout])) !== 'timeout') return;
+        if ((await Promise.race([this.handshake(), this.stalled()])) !== 'stalled') return this.loaded();
         this.worker.terminate();
         this.listeners.clear();
         useLiteEngine('no answer');
@@ -86,13 +125,55 @@ export class Engine {
     }
     this.spawn(ENGINE_INFO.url);
     await this.handshake();
+    this.loaded();
+  }
+
+  private loaded() {
+    if (this.tracked) setLoad({ phase: 'ready' });
+  }
+
+  /** Resolves once the engine has shown no sign of life for FULL_STALL_TIMEOUT. */
+  private stalled(): Promise<'stalled'> {
+    return new Promise((resolve) => {
+      const timer = setInterval(() => {
+        if (Date.now() - this.lastSign < FULL_STALL_TIMEOUT) return;
+        clearInterval(timer);
+        resolve('stalled');
+      }, 1000);
+      const stop = () => clearInterval(timer);
+      this.ready.then(stop, stop);
+    });
   }
 
   private spawn(url: string) {
+    this.lastSign = Date.now();
     this.worker = new Worker(url);
     this.worker.onmessage = (e: MessageEvent<string>) => {
-      for (const l of this.listeners) l(String(e.data));
+      this.lastSign = Date.now();
+      const line = String(e.data);
+      if (line === 'info WillOutputEngineDownloadProgress') this.listenToDownload();
+      for (const l of this.listeners) l(line);
     };
+    // stockfish.js reports its wasm download on a MessagePort if asked before it loads.
+    if (this.tracked) {
+      setLoad({ phase: 'starting' });
+      this.send('setoption name CanOutputEngineDownloadProgress');
+    }
+  }
+
+  private listenToDownload() {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = (e: MessageEvent<WasmProgress>) => {
+      this.lastSign = Date.now();
+      const { percent, loaded, total, speedBytesPerSec } = e.data;
+      if (load.phase === 'ready') return;
+      setLoad(
+        percent >= 1
+          ? { phase: 'starting' }
+          : { phase: 'downloading', loaded, total, bytesPerSec: speedBytesPerSec },
+      );
+    };
+    this.worker.postMessage({ progressPort: channel.port2 }, [channel.port2]);
   }
 
   private send(cmd: string) {
@@ -200,9 +281,12 @@ function parseInfo(line: string): { multipv: number; line: EngineLine } | null {
 }
 
 let shared: Engine | null = null;
-/** One engine for the whole app: loading the WASM takes a moment. */
+/**
+ * One engine for the whole app: loading the WASM takes a moment. Called early (onboarding)
+ * to start the download before the first analysis.
+ */
 export function getEngine(): Engine {
-  shared ??= new Engine();
+  shared ??= new Engine(true);
   return shared;
 }
 
@@ -212,11 +296,11 @@ let explore: Engine | null = null;
  * analysis that is still running.
  */
 export function getExploreEngine(): Engine {
-  explore ??= new Engine();
+  explore ??= new Engine(false, getEngine());
   return explore;
 }
 
-/** Whether the engine has already been started this session (no load time left). */
-export function engineStarted(): boolean {
-  return shared !== null;
+/** Whether the analysis engine is loaded (no load time left). */
+export function engineReady(): boolean {
+  return load.phase === 'ready';
 }

@@ -234,6 +234,9 @@ button, input, select { font: inherit; color: inherit; }
 .progress-text { font-size: 13px; margin-bottom: 6px; }
 .progress-track { height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
 .progress-fill { height: 100%; background: var(--accent); transition: width 0.2s; }
+.progress-indeterminate { width: 30%; animation: progress-slide 1.2s ease-in-out infinite; }
+@keyframes progress-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .progress-indeterminate { animation: none; width: 100%; opacity: 0.4; } }
 
 .move-info { background: var(--panel); border-radius: 8px; padding: 12px; font-size: 14px; min-height: 64px; }
 .move-info-head { display: flex; align-items: center; gap: 8px; }
@@ -343,5 +346,90 @@ button, input, select { font: inherit; color: inherit; }
 .coach-cost { font-size: 11px; padding-left: 4px; margin-top: -4px; }
 .coach-model { display: flex; align-items: center; gap: 8px; }
 .coach-model select { flex: 1; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 13px; }
-.coach-full { margin: 0; font-size: 12px; }
 .coach-model > span { width: 44px; flex: none; }
+
+/* First-visit onboarding: centered card, full screen on phones */
+.onboarding-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 19, 18, 0.85);
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+.onboarding {
+  position: relative;
+  width: min(460px, 100%);
+  min-height: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px 28px 22px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.onboarding-skip { position: absolute; top: 10px; right: 10px; font-size: 13px; color: var(--muted); }
+.onboarding-body { flex: 1; display: flex; flex-direction: column; gap: 10px; animation: onboarding-in 0.25s ease-out; }
+.onboarding-icon {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--accent);
+  background: var(--panel-2);
+  border-radius: 18px;
+  margin-bottom: 6px;
+}
+.onboarding h2 { margin: 0; font-size: 24px; }
+.onboarding p { margin: 0; font-size: 15px; line-height: 1.5; }
+.onboarding ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+.onboarding-form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.onboarding-form .field input { min-width: 0; width: 100%; font-size: 16px; padding: 10px 12px; }
+.onboarding-primary { background: var(--accent); border-color: var(--accent); color: #1a1a18; font-weight: 600; padding: 10px 18px; }
+.onboarding-primary:hover { background: #93c75e; }
+.onboarding-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.onboarding-dots { display: flex; gap: 2px; }
+.onboarding-dot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.onboarding-dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: width 0.2s, background 0.2s;
+}
+.onboarding-dot.active::before { width: 20px; background: var(--accent); }
+.onboarding-buttons { display: flex; gap: 8px; margin-left: auto; }
+@keyframes onboarding-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .onboarding-body { animation: none; } }
+@media (max-width: 560px) {
+  .onboarding-overlay { padding: 0; place-items: stretch; }
+  .onboarding {
+    width: 100%;
+    min-height: 100%;
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: max(56px, env(safe-area-inset-top)) 22px max(20px, env(safe-area-inset-bottom));
+  }
+  .onboarding-body { justify-content: center; }
+  .onboarding-icon { width: 88px; height: 88px; font-size: 54px; }
+  .onboarding h2 { font-size: 26px; }
+  .onboarding-form .onboarding-primary, .onboarding-buttons .onboarding-primary { padding: 12px 22px; }
+}
