@@ -24,22 +24,30 @@ export type SearchOptions = {
 // its #hash and passes it on to its thread workers. Keep the version in step with the
 // exact "stockfish" version pinned in package.json.
 const FULL_WASM = 'https://unpkg.com/stockfish@19.0.1/bin/stockfish-19.wasm';
-const FULL_ENGINE = `/stockfish/stockfish-19.js#${encodeURIComponent(FULL_WASM)}`;
+/**
+ * Its exact size: the progress bar's total (the CDN sends it gzipped, without Content-Length),
+ * and the check that a download or cached copy is complete. Update it with the version.
+ */
+const FULL_WASM_SIZE = 99_076_105;
+const FULL_JS = '/stockfish/stockfish-19.js';
+const FULL_ENGINE = `${FULL_JS}#${encodeURIComponent(FULL_WASM)}`;
 const LITE = { url: '/stockfish/stockfish-19-lite-single.js', name: 'Stockfish 19 lite', threads: 1, hash: 32 };
 
 /**
- * If the full engine shows no sign of life for this long (no download progress, no answer),
- * use the lite one: the CDN is down or stalled. A failed wasm download is silent: the worker
- * raises no error, it just never answers. Measured from the last progress, so a slow but
- * moving download is never cut off.
+ * The wasm is kept in Cache Storage: browsers' HTTP caches often refuse a 99 MB file (Chrome
+ * caps one entry at a fraction of its cache size), which re-downloaded it on every visit.
  */
-const FULL_STALL_TIMEOUT = 120_000;
+const WASM_CACHE = 'stockfish-wasm';
+/** The download is abandoned (lite engine instead) after this long without a byte. */
+const DOWNLOAD_STALL_TIMEOUT = 30_000;
+/** If the full engine hasn't answered this long after starting (compiling the wasm), use the lite one. */
+const FULL_START_TIMEOUT = 120_000;
 
 /**
- * Loading of the analysis engine (`getEngine`), for the UI: the full engine's wasm is ~99 MB,
- * downloaded once and then served by the browser cache.
- * checking: is the CDN reachable · downloading: wasm on its way · starting: compiling and
- * answering the UCI handshake · ready: searches can run.
+ * Loading of the engines, for the UI: the full engine's wasm is ~99 MB, downloaded once and
+ * then read from Cache Storage.
+ * checking: looking in the cache · downloading: wasm on its way · starting: compiling and
+ * answering the UCI handshake · ready: the analysis engine (`getEngine`) can search.
  */
 export type EngineLoad =
   | { phase: 'idle' | 'checking' | 'starting' | 'ready' }
@@ -48,6 +56,7 @@ export type EngineLoad =
 let load: EngineLoad = { phase: 'idle' };
 const loadListeners = new Set<() => void>();
 function setLoad(next: EngineLoad) {
+  if (load.phase === 'ready') return;
   load = next;
   for (const l of loadListeners) l();
 }
@@ -58,9 +67,6 @@ export function subscribeEngineLoad(listener: () => void): () => void {
   loadListeners.add(listener);
   return () => loadListeners.delete(listener);
 }
-
-/** The worker's own download progress messages (stockfish.js, through a MessagePort). */
-type WasmProgress = { percent: number; loaded: number; total: number; speedBytesPerSec: number };
 
 /**
  * Full multi-threaded engine when the page is cross-origin isolated, otherwise the lite one.
@@ -74,13 +80,69 @@ export const ENGINE_INFO = (() => {
     : { ...LITE };
 })();
 
-/** Checked once for all engines: is the CDN serving the full engine's wasm? */
-let fullReachable: Promise<boolean> | null = null;
-function checkFullReachable(): Promise<boolean> {
-  fullReachable ??= fetch(FULL_WASM, { method: 'HEAD', signal: AbortSignal.timeout(15_000) })
-    .then((r) => r.ok)
-    .catch(() => false);
-  return fullReachable;
+let fullWasm: Promise<string | null> | null = null;
+/**
+ * The full engine's script URL, its wasm read from Cache Storage, or downloaded once (with
+ * progress) and stored there. Shared by both engines. null if the CDN can't be reached.
+ */
+function loadFullEngine(): Promise<string | null> {
+  fullWasm ??= (async () => {
+    setLoad({ phase: 'checking' });
+    if (typeof caches === 'undefined') return FULL_ENGINE; // insecure context: the worker fetches it
+    try {
+      const cache = await caches.open(WASM_CACHE);
+      // Drop the wasm of earlier engine versions.
+      for (const req of await cache.keys()) if (req.url !== FULL_WASM) void cache.delete(req);
+      const cached = await (await cache.match(FULL_WASM))?.blob();
+      const blob = cached?.size === FULL_WASM_SIZE ? cached : await download(cache);
+      if (!blob) return null;
+      const url = URL.createObjectURL(blob.slice(0, blob.size, 'application/wasm'));
+      return `${FULL_JS}#${encodeURIComponent(url)}`;
+    } catch (e) {
+      // Cache Storage refused (quota, private browsing): let the worker fetch it as before.
+      console.warn('Stockfish wasm cache unavailable:', e);
+      return FULL_ENGINE;
+    }
+  })();
+  return fullWasm;
+}
+
+/** Downloads the wasm into the cache, reporting progress. null if it fails or stalls. */
+async function download(cache: Cache): Promise<Blob | null> {
+  const controller = new AbortController();
+  let timer = setTimeout(() => controller.abort(), DOWNLOAD_STALL_TIMEOUT);
+  try {
+    // Not through the HTTP cache: we keep our own copy, and it can hold a truncated one.
+    const res = await fetch(FULL_WASM, { signal: controller.signal, cache: 'no-store' });
+    if (!res.ok || !res.body) return null;
+    const total = FULL_WASM_SIZE;
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    const start = Date.now();
+    let loaded = 0;
+    setLoad({ phase: 'downloading', loaded, total, bytesPerSec: 0 });
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), DOWNLOAD_STALL_TIMEOUT);
+      chunks.push(value);
+      loaded += value.byteLength;
+      const secs = (Date.now() - start) / 1000;
+      setLoad({ phase: 'downloading', loaded, total: Math.max(total, loaded), bytesPerSec: secs > 0.5 ? loaded / secs : 0 });
+    }
+    if (loaded !== FULL_WASM_SIZE) throw new Error(`incomplete: ${loaded} of ${FULL_WASM_SIZE} bytes`);
+    const blob = new Blob(chunks as BlobPart[], { type: 'application/wasm' });
+    await cache
+      .put(FULL_WASM, new Response(blob, { headers: { 'content-type': 'application/wasm' } }))
+      .catch((e) => console.warn('Stockfish wasm not cached:', e));
+    return blob;
+  } catch (e) {
+    console.warn('Stockfish wasm download failed:', e);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function useLiteEngine(reason: string) {
@@ -95,34 +157,28 @@ export class Engine {
   private ready: Promise<void>;
   private chain: Promise<unknown> = Promise.resolve();
   private multiPv = 1;
-  /** Last download progress or engine output, for the stall timeout. */
-  private lastSign = Date.now();
 
-  /**
-   * @param tracked reports its loading through `getEngineLoad` (the analysis engine).
-   * @param after an engine to let finish loading first, so the wasm comes from the browser
-   *   cache instead of a second parallel download.
-   */
-  constructor(
-    private tracked = false,
-    after?: Engine,
-  ) {
-    this.ready = (after ? after.ready.catch(() => undefined) : Promise.resolve()).then(() => this.start());
+  /** @param tracked its start sets `getEngineLoad` to ready (the analysis engine). */
+  constructor(private tracked = false) {
+    this.ready = this.start();
   }
 
   /** Starts the full engine, falling back to the lite one if its wasm cannot be loaded. */
   private async start() {
     if (ENGINE_INFO.url !== LITE.url) {
-      if (this.tracked) setLoad({ phase: 'checking' });
-      if (!(await checkFullReachable())) useLiteEngine('CDN unreachable');
+      const url = await loadFullEngine();
+      if (!url) useLiteEngine('CDN unreachable');
       else {
-        this.spawn(ENGINE_INFO.url);
-        if ((await Promise.race([this.handshake(), this.stalled()])) !== 'stalled') return this.loaded();
+        if (this.tracked) setLoad({ phase: 'starting' });
+        this.spawn(url);
+        const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), FULL_START_TIMEOUT));
+        if ((await Promise.race([this.handshake(), timeout])) !== 'timeout') return this.loaded();
         this.worker.terminate();
         this.listeners.clear();
         useLiteEngine('no answer');
       }
     }
+    if (this.tracked) setLoad({ phase: 'starting' });
     this.spawn(ENGINE_INFO.url);
     await this.handshake();
     this.loaded();
@@ -132,48 +188,11 @@ export class Engine {
     if (this.tracked) setLoad({ phase: 'ready' });
   }
 
-  /** Resolves once the engine has shown no sign of life for FULL_STALL_TIMEOUT. */
-  private stalled(): Promise<'stalled'> {
-    return new Promise((resolve) => {
-      const timer = setInterval(() => {
-        if (Date.now() - this.lastSign < FULL_STALL_TIMEOUT) return;
-        clearInterval(timer);
-        resolve('stalled');
-      }, 1000);
-      const stop = () => clearInterval(timer);
-      this.ready.then(stop, stop);
-    });
-  }
-
   private spawn(url: string) {
-    this.lastSign = Date.now();
     this.worker = new Worker(url);
     this.worker.onmessage = (e: MessageEvent<string>) => {
-      this.lastSign = Date.now();
-      const line = String(e.data);
-      if (line === 'info WillOutputEngineDownloadProgress') this.listenToDownload();
-      for (const l of this.listeners) l(line);
+      for (const l of this.listeners) l(String(e.data));
     };
-    // stockfish.js reports its wasm download on a MessagePort if asked before it loads.
-    if (this.tracked) {
-      setLoad({ phase: 'starting' });
-      this.send('setoption name CanOutputEngineDownloadProgress');
-    }
-  }
-
-  private listenToDownload() {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = (e: MessageEvent<WasmProgress>) => {
-      this.lastSign = Date.now();
-      const { percent, loaded, total, speedBytesPerSec } = e.data;
-      if (load.phase === 'ready') return;
-      setLoad(
-        percent >= 1
-          ? { phase: 'starting' }
-          : { phase: 'downloading', loaded, total, bytesPerSec: speedBytesPerSec },
-      );
-    };
-    this.worker.postMessage({ progressPort: channel.port2 }, [channel.port2]);
   }
 
   private send(cmd: string) {
@@ -296,7 +315,7 @@ let explore: Engine | null = null;
  * analysis that is still running.
  */
 export function getExploreEngine(): Engine {
-  explore ??= new Engine(false, getEngine());
+  explore ??= new Engine();
   return explore;
 }
 

@@ -12,8 +12,7 @@ import {
 } from "../lib/chesscom";
 import { formatClock, parseGame, type Ply } from "../lib/game";
 import { MODES, type GameAnalysis } from "../lib/analysis";
-import { ENGINE_INFO } from "../lib/engine";
-import { EngineDownload, useEngineLoad } from "./EngineDownload";
+import { AnalysisStatus } from "./AnalysisStatus";
 import { useExplorer } from "../lib/useExplorer";
 import { useGameAnalysis } from "../lib/useGameAnalysis";
 import { boardFor } from "../lib/coach/board";
@@ -59,8 +58,6 @@ export function GameViewer({ game, username, onBack }: Props) {
     reanalyze,
     cancelChoice,
   } = useGameAnalysis(game.uuid, parsed);
-  // The first analysis waits for Stockfish to download and start: show that first.
-  const engineReady = useEngineLoad().phase === "ready";
 
   const explorer = useExplorer(parsed, analysis.evals);
   const exploring = explorer.active;
@@ -453,30 +450,8 @@ export function GameViewer({ game, username, onBack }: Props) {
               onBack={onBack}
             />
           )}
-          {phase === "running" && mode && !error && !engineReady && <EngineDownload />}
-          {phase === "running" && mode && !error && engineReady && (
-            <div className="progress" aria-live="polite">
-              <div className="progress-text">
-                Analyse {MODES[mode].label.toLowerCase()} avec {ENGINE_INFO.name}
-                {ENGINE_INFO.threads > 1
-                  ? ` (${ENGINE_INFO.threads} cœurs)`
-                  : ""}
-                … {done}/{total}
-                <span className="muted">
-                  {" "}
-                  · {timeLeft((total - done) * MODES[mode].movetime)}
-                </span>
-                <div className="muted progress-note">
-                  La progression est enregistrée : tu peux partir et revenir plus tard.
-                </div>
-              </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{ width: `${(done / total) * 100}%` }}
-                />
-              </div>
-            </div>
+          {phase === "running" && mode && !error && (
+            <AnalysisStatus mode={mode} done={done} total={total} />
           )}
           {error && <p className="msg msg-error">Erreur du moteur : {error}</p>}
 
@@ -494,12 +469,18 @@ export function GameViewer({ game, username, onBack }: Props) {
                 : undefined
             }
           />
-          {phase !== "choose" && (
+          {(phase === "running" || phase === "done") && (
             <CoachPanel
               coach={coach}
               moveName={current && currentMove ? moveName(current) : undefined}
               lineRoots={lineRoots}
               onShowLine={showLine}
+              analysisDone={phase === "done"}
+              analysisStatus={
+                phase === "running" && mode && !error ? (
+                  <AnalysisStatus mode={mode} done={done} total={total} compact />
+                ) : undefined
+              }
             />
           )}
           {phase === "done" && (
@@ -523,13 +504,6 @@ export function GameViewer({ game, username, onBack }: Props) {
       </div>
     </div>
   );
-}
-
-function timeLeft(ms: number): string {
-  const secs = Math.ceil(ms / 1000);
-  return secs < 60
-    ? `encore environ ${Math.max(1, secs)} s`
-    : `encore environ ${Math.ceil(secs / 60)} min`;
 }
 
 function PlayerBar({

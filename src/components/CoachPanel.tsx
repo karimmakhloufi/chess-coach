@@ -11,10 +11,14 @@ type Props = {
   /** Positions the moves in the answers may start from, so they can be shown on the board. */
   lineRoots: LineRoot[];
   onShowLine: (target: LineTarget) => void;
+  /** Questions wait for Stockfish's analysis of the whole game: the coach's answers rely on it. */
+  analysisDone: boolean;
+  /** Where the analysis stands, shown under the (disabled) question box while it runs. */
+  analysisStatus?: ReactNode;
 };
 
 /** Chat with Claude about the game: explanations of ratings, alternatives, plans. */
-export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
+export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDone, analysisStatus }: Props) {
   const { items, streaming, status, error, busy, provider, settings } = coach;
   const [draft, setDraft] = useState('');
   const [showSettings, setShowSettings] = useState(false);
@@ -25,7 +29,7 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
   }, [items, streaming, status]);
 
   const send = (text: string, kind: QuestionKind = 'typed') => {
-    if (busy || !text.trim()) return;
+    if (busy || !analysisDone || !text.trim()) return;
     coach.ask(text, kind);
     if (kind === 'typed') setDraft('');
   };
@@ -104,7 +108,7 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
       )}
       {error && <p className="msg msg-error coach-error">{error}</p>}
 
-      {!busy && moveName && (
+      {analysisDone && !busy && moveName && (
         <div className="coach-quick">
           <button className="chip" onClick={() => send(`Pourquoi ${moveName} est-il classé ainsi ?`, 'explain')}>
             Expliquer {moveName}
@@ -129,7 +133,14 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
             <textarea
               value={draft}
               rows={3}
-              placeholder={busy ? 'Claude répond…' : 'Pose une question sur ce coup ou la partie…'}
+              disabled={!analysisDone}
+              placeholder={
+                !analysisDone
+                  ? "Le coach répondra à tes questions dès que Stockfish aura fini d'analyser la partie."
+                  : busy
+                    ? 'Claude répond…'
+                    : 'Pose une question sur ce coup ou la partie…'
+              }
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 e.stopPropagation(); // arrow keys move the cursor, not the board
@@ -144,11 +155,12 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
                 Arrêter
               </button>
             ) : (
-              <button type="submit" className="btn" disabled={!draft.trim()}>
+              <button type="submit" className="btn" disabled={!analysisDone || !draft.trim()}>
                 Envoyer
               </button>
             )}
           </form>
+          {!analysisDone && analysisStatus}
         </>
       )}
     </div>

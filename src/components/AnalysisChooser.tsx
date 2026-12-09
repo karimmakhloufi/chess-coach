@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { MODES, type AnalysisMode } from '../lib/analysis';
 import { getEngineLoad } from '../lib/engine';
-import { engineLoadMsLeft } from './EngineDownload';
+import { engineLoadMsLeft } from './AnalysisStatus';
 
 const LAST_MODE_KEY = 'chess-review:last-mode';
 

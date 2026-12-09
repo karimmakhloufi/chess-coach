@@ -40,13 +40,14 @@ ready in the repo; what is left is the deploy steps below.
 ### Engine on a CDN, with automatic fallback (`src/lib/engine.ts`)
 - The full engine's 99 MB `.wasm` comes from unpkg (`FULL_WASM`), so it doesn't use Netlify bandwidth credits. unpkg sends the CORS and `Cross-Origin-Resource-Policy` headers the cross-origin isolation (COEP) requires. jsDelivr refuses the file (403).
 - The small `.js` loader stays on our domain, because workers must be same-origin. It gets the wasm URL from its `#hash`.
+- The app downloads the wasm itself, once, into Cache Storage, and gives the loader a `blob:` URL. Browsers' HTTP caches didn't keep it (Chrome caps one entry at a fraction of its cache size), so it was downloaded again on every visit, and once served a truncated copy. The download bypasses the HTTP cache and is checked against the exact size (`FULL_WASM_SIZE`).
 - `scripts/copy-engine.mjs` no longer copies the big wasm: `dist/` is about 2.7 MB.
-- `stockfish` is pinned to exactly `19.0.1` in package.json. When upgrading, change the version in `FULL_WASM` too.
+- `stockfish` is pinned to exactly `19.0.1` in package.json. When upgrading, change the version in `FULL_WASM` and the size in `FULL_WASM_SIZE` too.
 - **Fallback to the self-hosted lite engine (1.8 MB):**
-  - if a HEAD request to the CDN file fails (checked once, 15 s limit),
-  - or if the full engine hasn't answered after 120 s (a failed wasm download is silent: the worker raises no error).
+  - if the wasm download fails, is incomplete, or gets no byte for 30 s,
+  - or if the full engine hasn't answered 120 s after starting.
   `ENGINE_INFO` switches to lite in place, so the UI and saved analyses show the right engine.
-- Tested: CDN error → lite in 0.5 s; engine not answering (with a 5 s test limit) → lite in 5.3 s; normal → full engine, 12 threads. First load of the full engine takes about 20 s, then the browser cache serves it.
+- Tested (Dec 2026): first load downloads 99,076,105 bytes in about 15 s and is ready 2 s later; next loads make no request to unpkg and are ready in about 1.7 s; full engine, 12 threads, for both engines. (The CDN-error and no-answer fallbacks were tested with the earlier HEAD-check version.)
 
 ## Costs
 
