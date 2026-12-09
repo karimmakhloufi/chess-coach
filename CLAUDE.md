@@ -34,4 +34,5 @@ Language: the whole interface is French (tutoiement); `CLASSIFICATIONS[c].label/
 - `verify.ts` + `claims.ts`: fact-check — legal/known lines, evals, piece on square (colour), attacks/defends/pins (SAN subjects too), undefended/hanging. Claims must hold near the selected move, on facts/check lines, or on lines the answer quotes. Hedged/negated sentences skipped.
 - `autofix.ts`: code fixes before asking Claude — replaces wrong evals with Stockfish's, drops sentences with false claims (if ≤1/3 of answer; after the single allowed rewrite, drops whatever remains).
 - `answer.ts`: precheck → reply → run requested checks (≤4 rounds) → verify → autofix → at most 1 Claude rewrite → optional 1 review.
+- `lines.ts`: numbered move lines in answers (`findRuns`) become clickable (CoachPanel `Markdown`); each move shows the position after it, as a variation (`useExplorer.load`, skips moves that agree with the game) or the game position. Lines start from a game position, the variation on screen, or an earlier line of the same answer.
 - `evalRun.ts`: dev-only bench (`await __coachEval.run()` in console) comparing model/effort configs, graded by Opus.

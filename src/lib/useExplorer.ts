@@ -118,6 +118,52 @@ export function useExplorer(game: ParsedGame, gameEvals: (PositionEval | undefin
     [line, fens, index, game],
   );
 
+  /**
+   * Show a line of moves (e.g. one the coach wrote) as a variation branching off the game
+   * after ply `baseIndex`, positioned after its move `upTo`. Moves that agree with the game
+   * are skipped. Returns the game index the variation branches from, or the game position
+   * to show when the moves up to `upTo` are the game's (`variation: false`).
+   */
+  const load = useCallback(
+    (baseIndex: number, sans: string[], upTo: number): { index: number; variation: boolean } => {
+      let base = baseIndex;
+      let k = 0;
+      while (k < sans.length && game.plies[base]?.san === sans[k]) {
+        base++;
+        k++;
+      }
+      if (upTo <= k) {
+        setLine(null);
+        setIndex(0);
+        return { index: baseIndex + upTo, variation: false };
+      }
+      const chess = new Chess(base === 0 ? game.startFen : game.plies[base - 1].fenAfter);
+      const plies: Ply[] = [];
+      for (const san of sans.slice(k)) {
+        let m;
+        try {
+          m = chess.move(san);
+        } catch {
+          break;
+        }
+        plies.push({
+          ply: plies.length + 1,
+          moveNumber: Number(m.before.split(' ')[5]),
+          color: m.color,
+          san: m.san,
+          from: m.from,
+          to: m.to,
+          fenBefore: m.before,
+          fenAfter: m.after,
+        });
+      }
+      setLine({ baseIndex: base, plies });
+      setIndex(Math.min(plies.length, upTo - k));
+      return { index: base, variation: true };
+    },
+    [game],
+  );
+
   const exit = useCallback(() => {
     setLine(null);
     setIndex(0);
@@ -137,6 +183,7 @@ export function useExplorer(game: ParsedGame, gameEvals: (PositionEval | undefin
     moves,
     index,
     play,
+    load,
     go,
     exit,
   };

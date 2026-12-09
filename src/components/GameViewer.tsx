@@ -18,6 +18,7 @@ import { useGameAnalysis } from "../lib/useGameAnalysis";
 import { boardFor } from "../lib/coach/board";
 import { buildGameContext, moveName } from "../lib/coach/context";
 import { useCoach } from "../lib/coach/useCoach";
+import type { LineRoot, LineTarget } from "../lib/coach/lines";
 import { AnalysisChooser } from "./AnalysisChooser";
 import { CoachPanel } from "./CoachPanel";
 import { ClassBadge } from "./ClassBadge";
@@ -167,6 +168,37 @@ export function GameViewer({ game, username, onBack }: Props) {
     });
   }, [plies, index, game, username, startFen]);
   const coach = useCoach(game.uuid, getContext, getBoard);
+
+  // Lines the coach writes can be clicked: they start from a game position, else one of the
+  // variation on screen (second, so clicking a line doesn't change how the others resolve).
+  const gameRoots = useMemo(
+    () =>
+      [startFen, ...plies.map((p) => p.fenAfter)].map(
+        (fen, i): LineRoot => ({ fen, baseIndex: i, prefix: [] }),
+      ),
+    [startFen, plies],
+  );
+  const lineRoots = useMemo(
+    () =>
+      exploring
+        ? [
+            ...gameRoots,
+            ...explorer.plies.map(
+              (p, k): LineRoot => ({
+                fen: p.fenAfter,
+                baseIndex: explorer.baseIndex,
+                prefix: explorer.plies.slice(0, k + 1).map((q) => q.san),
+              }),
+            ),
+          ]
+        : gameRoots,
+    [exploring, explorer.plies, explorer.baseIndex, gameRoots],
+  );
+  const { load } = explorer;
+  const showLine = useCallback(
+    (t: LineTarget) => go(load(t.baseIndex, t.sans, t.upTo).index),
+    [load, go],
+  );
 
   // Click-to-move: the selected piece and its legal destinations.
   const [selected, setSelected] = useState<string | null>(null);
@@ -462,6 +494,8 @@ export function GameViewer({ game, username, onBack }: Props) {
             <CoachPanel
               coach={coach}
               moveName={current && currentMove ? moveName(current) : undefined}
+              lineRoots={lineRoots}
+              onShowLine={showLine}
             />
           )}
           {phase === "done" && (

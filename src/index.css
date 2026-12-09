@@ -322,6 +322,8 @@ button, input, select { font: inherit; color: inherit; }
 .coach-msg ul { margin: 0 0 6px; padding-left: 18px; }
 .coach-user { align-self: flex-end; max-width: 85%; background: #81b64c26; border: 1px solid #81b64c55; white-space: pre-wrap; }
 .coach-claude { background: var(--panel-2); }
+.coach-move { font: inherit; color: inherit; background: none; border: none; padding: 0 1px; margin: 0; cursor: pointer; border-radius: 3px; text-decoration: underline dotted #81b64c; text-underline-offset: 3px; }
+.coach-move:hover { background: #81b64c33; text-decoration-color: transparent; }
 .coach-checks { font-size: 12px; display: flex; flex-direction: column; gap: 2px; padding-left: 4px; }
 .coach-checks .spinner { display: inline-block; vertical-align: -2px; margin-right: 4px; }
 .coach-error { margin: 0; font-size: 13px; }

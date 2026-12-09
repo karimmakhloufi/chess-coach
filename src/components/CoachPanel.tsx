@@ -1,16 +1,20 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MODELS, USE_PROXY, visibleText, type ChatItem, type Effort, type ModelId } from '../lib/coach/providers';
 import { isHidden, itemsCost } from '../lib/coach/answer';
 import { MAX_QUESTIONS, type Coach, type QuestionKind } from '../lib/coach/useCoach';
+import { findMoveLinks, type LineRoot, type LineTarget, type MoveLink } from '../lib/coach/lines';
 
 type Props = {
   coach: Coach;
   /** Name of the selected move, e.g. "12. Bc4", for the quick question. */
   moveName?: string;
+  /** Positions the moves in the answers may start from, so they can be shown on the board. */
+  lineRoots: LineRoot[];
+  onShowLine: (target: LineTarget) => void;
 };
 
 /** Chat with Claude about the game: explanations of ratings, alternatives, plans. */
-export function CoachPanel({ coach, moveName }: Props) {
+export function CoachPanel({ coach, moveName, lineRoots, onShowLine }: Props) {
   const { items, streaming, status, error, busy, provider, settings, questions } = coach;
   const full = questions >= MAX_QUESTIONS;
   const [draft, setDraft] = useState('');
@@ -74,7 +78,7 @@ export function CoachPanel({ coach, moveName }: Props) {
               <Fragment key={i}>
                 {visibleText(item.text) && (
                   <div className="coach-msg coach-claude">
-                    <Markdown text={visibleText(item.text)} />
+                    <Markdown text={visibleText(item.text)} roots={lineRoots} onShowLine={onShowLine} />
                   </div>
                 )}
                 {answerDone(items, i, streaming !== null || status !== null) && <AnswerCost items={items} end={i} />}
@@ -318,19 +322,26 @@ function ProviderSettings({ coach }: { coach: Coach }) {
   );
 }
 
-/** Minimal Markdown: paragraphs, "- " bullet lists and **bold**. */
-function Markdown({ text }: { text: string }) {
-  // Group consecutive lines into paragraphs and bullet lists.
-  const groups: { list: boolean; lines: string[] }[] = [];
+/** Minimal Markdown: paragraphs, "- " bullet lists and **bold**; moves link to the board. */
+function Markdown({ text, roots, onShowLine }: { text: string; roots?: LineRoot[]; onShowLine?: (t: LineTarget) => void }) {
+  const links = useMemo(() => (roots && onShowLine ? findMoveLinks(text, roots) : []), [text, roots, onShowLine]);
+  const show = onShowLine ?? (() => {});
+
+  // Group consecutive lines into paragraphs and bullet lists; `at` is where each line's text starts.
+  const groups: { list: boolean; lines: { text: string; at: number }[] }[] = [];
+  let offset = 0;
   for (const line of text.split('\n')) {
+    const at = offset;
+    offset += line.length + 1;
     if (!line.trim()) {
       groups.push({ list: false, lines: [] });
       continue;
     }
-    const bullet = /^\s*[-*] /.test(line);
+    const bullet = line.match(/^\s*[-*] /);
+    const entry = bullet ? { text: line.slice(bullet[0].length), at: at + bullet[0].length } : { text: line, at };
     const last = groups.at(-1);
-    if (last && last.list === bullet && last.lines.length) last.lines.push(line);
-    else groups.push({ list: bullet, lines: [line] });
+    if (last && last.list === !!bullet && last.lines.length) last.lines.push(entry);
+    else groups.push({ list: !!bullet, lines: [entry] });
   }
   return (
     <>
@@ -340,7 +351,7 @@ function Markdown({ text }: { text: string }) {
           g.list ? (
             <ul key={i}>
               {g.lines.map((l, j) => (
-                <li key={j}>{inline(l.replace(/^\s*[-*] /, ''))}</li>
+                <li key={j}>{inline(l.text, l.at, links, show)}</li>
               ))}
             </ul>
           ) : (
@@ -348,7 +359,7 @@ function Markdown({ text }: { text: string }) {
               {g.lines.map((l, j) => (
                 <Fragment key={j}>
                   {j > 0 && <br />}
-                  {inline(l)}
+                  {inline(l.text, l.at, links, show)}
                 </Fragment>
               ))}
             </p>
@@ -358,12 +369,42 @@ function Markdown({ text }: { text: string }) {
   );
 }
 
-function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-      <strong key={i}>{part.slice(2, -2)}</strong>
-    ) : (
-      <Fragment key={i}>{part}</Fragment>
-    ),
-  );
+/** **bold** spans of `text` (found at `at` in the whole answer), with its moves as links. */
+function inline(text: string, at: number, links: MoveLink[], show: (t: LineTarget) => void): ReactNode[] {
+  let pos = at;
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) => {
+    const partAt = pos;
+    pos += part.length;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{withLinks(part.slice(2, -2), partAt + 2, links, show)}</strong>;
+    }
+    return <Fragment key={i}>{withLinks(part, partAt, links, show)}</Fragment>;
+  });
+}
+
+function withLinks(text: string, at: number, links: MoveLink[], show: (t: LineTarget) => void): ReactNode {
+  // A link cut by a bold marker ("14. **Nf3**") is linked on both sides.
+  const inside = links
+    .filter((l) => l.end > at && l.start < at + text.length)
+    .map((l) => ({ ...l, start: Math.max(l.start, at), end: Math.min(l.end, at + text.length) }));
+  if (!inside.length) return text;
+  const out: ReactNode[] = [];
+  let pos = at;
+  for (const l of inside) {
+    if (l.start > pos) out.push(text.slice(pos - at, l.start - at));
+    out.push(
+      <button
+        key={l.start}
+        type="button"
+        className="coach-move"
+        title="Voir sur l'échiquier"
+        onClick={() => show(l.target)}
+      >
+        {text.slice(l.start - at, l.end - at)}
+      </button>,
+    );
+    pos = l.end;
+  }
+  if (pos < at + text.length) out.push(text.slice(pos - at));
+  return out;
 }

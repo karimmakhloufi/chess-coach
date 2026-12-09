@@ -49,35 +49,52 @@ const posKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
 export const positionKey = posKey;
 const clean = (san: string) => san.replace(/[+#!?]+$/g, '').replace(/[!?]+/g, '');
 
-type Run = { ply: number; sans: string[]; text: string };
+/**
+ * `ply`: 0-based ply of the first move. `spans[i]`: where move i is written in the text
+ * (with its move number when it has one), [start, end).
+ */
+export type Run = { ply: number; sans: string[]; text: string; spans: [number, number][] };
 
 /** Numbered move sequences in the text, e.g. "5. exd5 Nb4 6. Nc3" or "24...g4". */
 export function findRuns(text: string): Run[] {
   const runs: Run[] = [];
   let run: Run | null = null;
+  let numberAt: number | null = null; // where a move number written apart ("5. exd5") starts
   const end = () => {
     if (run?.sans.length) runs.push(run);
     run = null;
+    numberAt = null;
   };
-  for (const raw of text.replace(/…/g, '...').split(/[\s,;:()"“”«»]+/)) {
+  for (const token of text.matchAll(/[^\s,;:()"“”«»*]+/g)) {
+    const raw = token[0].replace(/…/g, '...');
+    const start = token.index;
+    const stop = start + token[0].replace(/[.…]+$/, '').length;
     const num = raw.match(/^(\d+)(\.\.\.|\.)(.*)$/);
     if (num) {
       const ply = (Number(num[1]) - 1) * 2 + (num[2] === '...' ? 1 : 0);
       // A move number continues the run only where the run has got to.
       if (!run || ply !== run.ply + run.sans.length) {
         end();
-        run = { ply, sans: [], text: '' };
+        run = { ply, sans: [], text: '', spans: [] };
       }
       run.text += (run.text ? ' ' : '') + raw.replace(/[.]+$/, (m) => (num[3] ? '' : m));
       const rest = clean(num[3].replace(/[.]+$/, ''));
-      if (!rest) continue;
-      if (SAN.test(rest)) run.sans.push(rest);
-      else end();
+      if (!rest) {
+        numberAt = start;
+        continue;
+      }
+      if (SAN.test(rest)) {
+        run.sans.push(rest);
+        run.spans.push([start, stop]);
+        numberAt = null;
+      } else end();
       continue;
     }
     const san = clean(raw.replace(/[.]+$/, ''));
     if (run && SAN.test(san)) {
       run.sans.push(san);
+      run.spans.push([numberAt ?? start, stop]);
+      numberAt = null;
       run.text += ' ' + raw.replace(/[.]+$/, '');
     } else {
       end();
