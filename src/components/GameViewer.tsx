@@ -450,9 +450,6 @@ export function GameViewer({ game, username, onBack }: Props) {
               onBack={onBack}
             />
           )}
-          {phase === "running" && mode && !error && (
-            <AnalysisStatus mode={mode} done={done} total={total} />
-          )}
           {error && <p className="msg msg-error">Erreur du moteur : {error}</p>}
 
           {exploring && (
@@ -478,7 +475,7 @@ export function GameViewer({ game, username, onBack }: Props) {
               analysisDone={phase === "done"}
               analysisStatus={
                 phase === "running" && mode && !error ? (
-                  <AnalysisStatus mode={mode} done={done} total={total} compact />
+                  <AnalysisStatus mode={mode} done={done} total={total} />
                 ) : undefined
               }
             />

@@ -3,6 +3,7 @@ import { MODELS, USE_PROXY, visibleText, type ChatItem, type Effort, type ModelI
 import { isHidden, itemsCost } from '../lib/coach/answer';
 import { type Coach, type QuestionKind } from '../lib/coach/useCoach';
 import { findMoveLinks, type LineRoot, type LineTarget, type MoveLink } from '../lib/coach/lines';
+import { SPEECH_SUPPORTED, useDictation } from '../lib/coach/speech';
 
 type Props = {
   coach: Coach;
@@ -23,6 +24,7 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDon
   const [draft, setDraft] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const dictation = useDictation(setDraft);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
@@ -30,6 +32,7 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDon
 
   const send = (text: string, kind: QuestionKind = 'typed') => {
     if (busy || !analysisDone || !text.trim()) return;
+    dictation.cancel();
     coach.ask(text, kind);
     if (kind === 'typed') setDraft('');
   };
@@ -139,7 +142,11 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDon
                   ? "Le coach répondra à tes questions dès que Stockfish aura fini d'analyser la partie."
                   : busy
                     ? 'Claude répond…'
-                    : 'Pose une question sur ce coup ou la partie…'
+                    : dictation.listening
+                      ? 'Je t’écoute…'
+                      : SPEECH_SUPPORTED
+                        ? 'Pose une question sur ce coup ou la partie, au clavier ou au micro…'
+                        : 'Pose une question sur ce coup ou la partie…'
               }
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -150,20 +157,49 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDon
                 }
               }}
             />
-            {busy ? (
-              <button type="button" className="btn" onClick={coach.stop}>
-                Arrêter
-              </button>
-            ) : (
-              <button type="submit" className="btn" disabled={!analysisDone || !draft.trim()}>
-                Envoyer
-              </button>
-            )}
+            <div className="coach-buttons">
+              {SPEECH_SUPPORTED && !busy && (
+                <button
+                  type="button"
+                  className={`btn coach-mic${dictation.listening ? ' coach-mic-on' : ''}`}
+                  disabled={!analysisDone}
+                  aria-pressed={dictation.listening}
+                  aria-label={dictation.listening ? 'Arrêter la dictée' : 'Dicter ta question'}
+                  title={
+                    dictation.listening
+                      ? 'Arrêter la dictée'
+                      : 'Dicter ta question en français (ton navigateur transcrit ce que tu dis)'
+                  }
+                  onClick={() => (dictation.listening ? dictation.stop() : dictation.start(draft))}
+                >
+                  <MicIcon />
+                </button>
+              )}
+              {busy ? (
+                <button type="button" className="btn" onClick={coach.stop}>
+                  Arrêter
+                </button>
+              ) : (
+                <button type="submit" className="btn" disabled={!analysisDone || !draft.trim()}>
+                  Envoyer
+                </button>
+              )}
+            </div>
           </form>
-          {!analysisDone && analysisStatus}
+          {dictation.error && <p className="coach-mic-error muted">{dictation.error}</p>}
         </>
       )}
+      {!analysisDone && analysisStatus}
     </div>
+  );
+}
+
+function MicIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="2" width="6" height="12" rx="3" />
+      <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
+    </svg>
   );
 }
 

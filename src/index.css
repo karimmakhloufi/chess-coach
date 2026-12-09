@@ -260,9 +260,17 @@ button, input, select { font: inherit; color: inherit; }
 .saved-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; padding: 0 2px; }
 .btn-small { padding: 4px 10px; font-size: 12px; }
 .progress-note { font-size: 12px; margin-top: 6px; }
-.progress-compact { background: none; padding: 0; }
-.progress-compact .progress-text { font-size: 12px; margin-bottom: 4px; }
-.progress-compact .progress-track { height: 4px; }
+.coach .analysis-status { background: none; padding: 0; }
+.coach .analysis-status .progress-text { font-size: 12px; margin-bottom: 4px; }
+.coach .analysis-status .progress-note { margin-top: 2px; }
+.coach .analysis-status .progress-track { height: 4px; }
+.coach-buttons { display: flex; flex-direction: column; gap: 6px; }
+.coach-mic { display: grid; place-items: center; padding: 7px 0; }
+.coach-mic-on { background: var(--loss); border-color: var(--loss); color: #fff; animation: mic-pulse 1.2s ease-in-out infinite; }
+.coach-mic-on:hover { background: #c94f42; }
+@keyframes mic-pulse { 50% { box-shadow: 0 0 0 4px rgba(224, 93, 79, 0.3); } }
+@media (prefers-reduced-motion: reduce) { .coach-mic-on { animation: none; } }
+.coach-mic-error { margin: 0; font-size: 12px; }
 .coach-input textarea:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Quick / deep chooser: full-window overlay */

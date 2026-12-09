@@ -29,15 +29,14 @@ type Props = {
   /** Positions analyzed so far, out of `total`. */
   done: number;
   total: number;
-  /** One line and a thin bar, without the explanatory notes (in the coach panel). */
-  compact?: boolean;
 };
 
 /**
  * Where a running analysis stands, so the wait makes sense: first Stockfish's download (size,
- * speed, time left) and start-up, then the positions analyzed.
+ * speed, time left) and start-up, then the positions analyzed. Shown under the coach's
+ * question box, which waits for the analysis.
  */
-export function AnalysisStatus({ mode, done, total, compact }: Props) {
+export function AnalysisStatus({ mode, done, total }: Props) {
   const load = useEngineLoad();
   const downloading = load.phase === 'downloading';
 
@@ -46,9 +45,7 @@ export function AnalysisStatus({ mode, done, total, compact }: Props) {
   let note: string;
   let percent: number | null; // null: indeterminate bar
   if (load.phase === 'ready') {
-    text = compact
-      ? `Analyse de la partie… ${done}/${total}`
-      : `Analyse ${MODES[mode].label.toLowerCase()} avec ${ENGINE_INFO.name}${ENGINE_INFO.threads > 1 ? ` (${ENGINE_INFO.threads} cœurs)` : ''}… ${done}/${total}`;
+    text = `Analyse ${MODES[mode].label.toLowerCase()} avec ${ENGINE_INFO.name}${ENGINE_INFO.threads > 1 ? ` (${ENGINE_INFO.threads} cœurs)` : ''}… ${done}/${total}`;
     detail = timeLeft((total - done) * MODES[mode].movetime);
     note = 'La progression est enregistrée : tu peux partir et revenir plus tard.';
     percent = (done / total) * 100;
@@ -56,15 +53,11 @@ export function AnalysisStatus({ mode, done, total, compact }: Props) {
     percent = load.total ? (load.loaded / load.total) * 100 : 0;
     text = (
       <>
-        Téléchargement de Stockfish{compact ? '' : ", le moteur d'analyse"}… {Math.floor(percent)}&nbsp;%
+        Téléchargement de Stockfish, le moteur d'analyse… {Math.floor(percent)}&nbsp;%
       </>
     );
     const speed = load.bytesPerSec > 0 ? (load.total - load.loaded) / load.bytesPerSec : null;
-    detail = compact
-      ? speed !== null
-        ? timeLeft(speed * 1000)
-        : null
-      : `${mb(load.loaded)} / ${mb(load.total)} Mo${speed !== null ? ` · ${mb(load.bytesPerSec)} Mo/s · ${timeLeft(speed * 1000)}` : ''}`;
+    detail = `${mb(load.loaded)} / ${mb(load.total)} Mo${speed !== null ? ` · ${mb(load.bytesPerSec)} Mo/s · ${timeLeft(speed * 1000)}` : ''}`;
     note = "Une seule fois : ton navigateur le garde ensuite en mémoire. L'analyse commence juste après.";
   } else {
     text = load.phase === 'starting' ? 'Démarrage de Stockfish…' : 'Préparation de Stockfish…';
@@ -73,11 +66,11 @@ export function AnalysisStatus({ mode, done, total, compact }: Props) {
   }
 
   return (
-    <div className={`progress${compact ? ' progress-compact' : ''}`} aria-live={compact ? undefined : 'polite'}>
+    <div className="progress analysis-status" aria-live="polite">
       <div className="progress-text">
         {text}
         {detail && <span className="muted"> · {detail}</span>}
-        {!compact && <div className="muted progress-note">{note}</div>}
+        <div className="muted progress-note">{note}</div>
       </div>
       <div className="progress-track">
         <div
