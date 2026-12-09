@@ -2,16 +2,10 @@ import { useEffect, useState } from 'react';
 import { USE_PROXY } from '../lib/coach/providers';
 
 /** From netlify/edge-functions/cost.ts. */
-type Cost = { usd: number; since: string; refreshedAt: string | null };
+type Cost = { usd: number; since: string };
 
-const date = (iso: string, time = false) =>
-  new Date(iso).toLocaleString('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-    year: time ? undefined : 'numeric',
-    hour: time ? '2-digit' : undefined,
-    minute: time ? '2-digit' : undefined,
-  });
+const date = (iso: string) =>
+  new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** What the site's Claude API key has cost so far (production only: the total comes from the site's backend). */
 export function ApiCost() {
@@ -30,11 +24,6 @@ export function ApiCost() {
   return (
     <footer className="api-cost muted">
       Coût du coach (API Claude) depuis le {date(cost.since)} : <strong>{usd}</strong>
-      {cost.refreshedAt && (
-        <span title="Anthropic publie ces chiffres avec quelques heures de retard">
-          {' '}· chiffres arrêtés au {date(cost.refreshedAt, true)}
-        </span>
-      )}
     </footer>
   );
 }

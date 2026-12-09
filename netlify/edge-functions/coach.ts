@@ -5,6 +5,8 @@
 //
 // Set the key in Netlify: Site configuration → Environment variables → ANTHROPIC_API_KEY.
 
+import { addCost, usageCost, type Usage } from '../lib/usage.ts';
+
 declare const Netlify: { env: { get(name: string): string | undefined } };
 
 const MODEL = 'claude-sonnet-5-5';
@@ -45,11 +47,53 @@ export default async (req: Request): Promise<Response> => {
     headers,
     body,
   });
-  // Stream the answer back as is.
-  return new Response(res.body, {
-    status: res.status,
-    headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' },
-  });
+  const contentType = res.headers.get('content-type') ?? 'application/json';
+  // Stream the answer back as is, adding its cost to the site's total (shown in the footer).
+  const out = res.ok && res.body ? res.body.pipeThrough(costCounter(contentType.includes('event-stream'))) : res.body;
+  return new Response(out, { status: res.status, headers: { 'content-type': contentType } });
 };
+
+/**
+ * Passes the response through unchanged and reads its `usage`: in a stream, message_start's,
+ * updated by message_delta's (cumulative counts); otherwise the JSON body's. The cost is recorded
+ * before the stream closes, so the function isn't stopped mid-write.
+ */
+function costCounter(streamed: boolean): TransformStream<Uint8Array, Uint8Array> {
+  const decoder = new TextDecoder();
+  let text = '';
+  const usage: Usage = {};
+  const readEvents = (final: boolean) => {
+    const lines = text.split('\n');
+    text = final ? '' : (lines.pop() ?? '');
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      try {
+        const event = JSON.parse(line.slice(5));
+        const u = event.type === 'message_start' ? event.message?.usage : event.type === 'message_delta' ? event.usage : null;
+        if (u) for (const [k, v] of Object.entries(u)) if (v != null) (usage as Record<string, unknown>)[k] = v;
+      } catch {
+        // Not JSON: not a usage event.
+      }
+    }
+  };
+  return new TransformStream({
+    transform(chunk, controller) {
+      controller.enqueue(chunk);
+      text += decoder.decode(chunk, { stream: true });
+      if (streamed) readEvents(false);
+    },
+    async flush() {
+      text += decoder.decode();
+      try {
+        if (streamed) readEvents(true);
+        else Object.assign(usage, JSON.parse(text).usage ?? {});
+        const usd = usageCost(usage);
+        if (usd > 0) await addCost(usd);
+      } catch (e) {
+        console.error('cost: not recorded', e);
+      }
+    },
+  });
+}
 
 export const config = { path: '/api/coach/*' };
