@@ -67,7 +67,9 @@ export default async (): Promise<Response> => {
     return reply(cached.body);
   } catch (e) {
     console.error('cost report failed', e);
-    return reply(JSON.stringify({ error: 'unavailable' }), 502);
+    // The API's status and message say what to fix (key type, ID, dates) and hold no secret.
+    const detail = e instanceof Anthropic.APIError ? { status: e.status, message: e.message } : { message: String(e) };
+    return reply(JSON.stringify({ error: 'unavailable', ...detail }), 502);
   }
 };
 
