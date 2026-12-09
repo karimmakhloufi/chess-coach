@@ -22,8 +22,8 @@ export function ApiCost() {
   if (!cost) return null;
   const usd = cost.usd.toLocaleString('fr-FR', { style: 'currency', currency: 'USD' });
   return (
-    <footer className="api-cost muted">
+    <div className="api-cost">
       Coût du coach (API Claude) depuis le {date(cost.since)} : <strong>{usd}</strong>
-    </footer>
+    </div>
   );
 }

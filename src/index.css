@@ -25,7 +25,17 @@ button, input, select { font: inherit; color: inherit; }
 
 .app { max-width: 1300px; margin: 0 auto; padding: 12px 20px 24px; }
 .app-header h1 { font-size: 20px; margin: 0 0 8px; letter-spacing: 0.2px; }
-.api-cost { margin-top: 24px; font-size: 12px; text-align: center; }
+.app-footer { margin-top: 24px; font-size: 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.feedback-link { background: none; border: none; padding: 0; color: var(--accent); font-size: 12px; cursor: pointer; text-decoration: underline; }
+.feedback { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.feedback h2 { margin: 0; font-size: 20px; }
+.feedback p { margin: 0; font-size: 14px; }
+.feedback textarea, .feedback input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 14px; }
+.feedback textarea { resize: vertical; min-height: 120px; }
+.feedback textarea:focus, .feedback input:focus { outline: none; border-color: var(--accent); }
+.feedback-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.feedback-error { color: #e05d4f; }
+@media (max-width: 640px) { .feedback textarea, .feedback input { font-size: 16px; } }
 .muted { color: var(--muted); }
 
 .btn {

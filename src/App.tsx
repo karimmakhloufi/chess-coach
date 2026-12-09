@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ApiCost } from './components/ApiCost';
+import { Feedback } from './components/Feedback';
 import { GamePicker } from './components/GamePicker';
 import { GameViewer } from './components/GameViewer';
 import { isFirstVisit, Onboarding } from './components/Onboarding';
@@ -46,7 +47,10 @@ export default function App() {
           />
         )}
       </main>
-      <ApiCost />
+      <footer className="app-footer muted">
+        <Feedback gameUrl={game?.url} />
+        <ApiCost />
+      </footer>
       {onboarding && (
         <Onboarding
           onDone={(u) => {

@@ -7,6 +7,14 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Lets Netlify Forms detect the feedback form at deploy (sent by components/Feedback.tsx). -->
+    <form name="feedback" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <textarea name="message"></textarea>
+      <input name="email" />
+      <input name="game" />
+      <input name="page" />
+      <input name="bot-field" />
+    </form>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
