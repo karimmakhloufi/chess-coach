@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { track } from '../lib/stats';
 
 type Props = {
   /** Game on screen (chess.com link), sent with the comment for context. */
@@ -51,6 +52,7 @@ export function Feedback({ gameUrl }: Props) {
           page: location.href,
         }).toString(),
       });
+      if (res.ok) track('commentaire-envoye');
       setStatus(res.ok ? 'sent' : 'error');
     } catch {
       setStatus('error');

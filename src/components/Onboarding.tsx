@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getEngine } from '../lib/engine';
+import { track } from '../lib/stats';
 
 const SEEN_KEY = 'chess-review:onboarded';
 
@@ -52,6 +53,7 @@ export function Onboarding({ onDone }: Props) {
 
   const finish = (username = '') => {
     localStorage.setItem(SEEN_KEY, '1');
+    track(username.trim() ? 'onboarding-termine' : 'onboarding-passe');
     onDone(username.trim());
   };
   const go = (to: number) => setStep(Math.max(0, Math.min(STEPS.length - 1, to)));

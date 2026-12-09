@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MODES, type AnalysisMode } from '../lib/analysis';
 import { getEngineLoad } from '../lib/engine';
 import { engineLoadMsLeft } from './AnalysisStatus';
+import { track } from '../lib/stats';
 
 const LAST_MODE_KEY = 'chess-review:last-mode';
 
@@ -67,6 +68,7 @@ export function AnalysisChooser({ positions, subtitle, onChoose, onCancel, onBac
 
   const choose = (mode: AnalysisMode) => {
     localStorage.setItem(LAST_MODE_KEY, mode);
+    track(mode === 'quick' ? 'analyse-quick' : 'analyse-deep');
     onChoose(mode);
   };
 

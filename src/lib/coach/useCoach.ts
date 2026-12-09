@@ -17,6 +17,7 @@ import {
   type ProviderKind,
   visibleText,
 } from './providers';
+import { track } from '../stats';
 
 const PROVIDER_STORAGE = 'chess-review:coach-provider';
 const MODEL_STORAGE = 'chess-review:coach-model';
@@ -105,6 +106,7 @@ export function useCoach(gameId: string, getContext: () => string, getBoard: () 
   const ask = useCallback(
     async (question: string, kind: QuestionKind = 'typed') => {
       if (!question.trim()) return;
+      track(kind === 'typed' ? 'coach-question' : kind === 'explain' ? 'coach-explain' : 'coach-better');
       // Quick buttons: answered by code from the analysis, no Claude call.
       if (kind !== 'typed') {
         const text = getBoard().quick?.[kind];

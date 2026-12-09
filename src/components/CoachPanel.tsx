@@ -4,6 +4,7 @@ import { isHidden, itemsCost } from '../lib/coach/answer';
 import { type Coach, type QuestionKind } from '../lib/coach/useCoach';
 import { findMoveLinks, type LineRoot, type LineTarget, type MoveLink } from '../lib/coach/lines';
 import { SPEECH_SUPPORTED, useDictation } from '../lib/coach/speech';
+import { track } from '../lib/stats';
 
 type Props = {
   coach: Coach;
@@ -170,7 +171,11 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDon
                       ? 'Arrêter la dictée'
                       : 'Dicter ta question en français (ton navigateur transcrit ce que tu dis)'
                   }
-                  onClick={() => (dictation.listening ? dictation.stop() : dictation.start(draft))}
+                  onClick={() => {
+                    if (dictation.listening) return dictation.stop();
+                    track('dictee');
+                    dictation.start(draft);
+                  }}
                 >
                   <MicIcon />
                 </button>

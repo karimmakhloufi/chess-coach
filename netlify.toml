@@ -1,6 +1,5 @@
 # Netlify: builds the static app and serves the coach backend (netlify/edge-functions/coach.ts).
 # Settings to add in the Netlify UI: the ANTHROPIC_API_KEY environment variable, and optionally
-# VITE_CF_BEACON_TOKEN (Cloudflare Web Analytics token, read at build time; no tracking if unset),
 # COST_START_USD + COST_SINCE for what the key cost before the coach proxy began counting (the
 # footer's total: netlify/lib/usage.ts, kept in Netlify Blobs).
 # Feedback (components/Feedback.tsx) uses Netlify Forms, form "feedback" declared in index.html:

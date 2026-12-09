@@ -5,6 +5,7 @@ import { GamePicker } from './components/GamePicker';
 import { GameViewer } from './components/GameViewer';
 import { isFirstVisit, Onboarding } from './components/Onboarding';
 import type { ChessComGame } from './lib/chesscom';
+import { track } from './lib/stats';
 
 const USERNAME_KEY = 'chess-review:username';
 
@@ -31,7 +32,10 @@ export default function App() {
           <GamePicker
             username={username}
             onUsernameChange={changeUsername}
-            onSelect={setGame}
+            onSelect={(g) => {
+              track('partie-ouverte');
+              setGame(g);
+            }}
             refreshKey={listVersion}
           />
         </div>
