@@ -3,7 +3,7 @@
 Browser-only (no backend) chess.com game reviewer: Stockfish analysis + a Claude "coach" chat.
 React 19 + Vite + TS, chess.js, react-chessboard, stockfish (WASM), @anthropic-ai/sdk.
 `npm run dev` / `npm run build`. Postinstall copies Stockfish builds into `public/` (scripts/copy-engine.mjs), except the full engine's 99 MB wasm, loaded from unpkg.
-Production: Netlify (`netlify.toml`, COOP/COEP headers, Cloudflare Web Analytics in `main.tsx` if `VITE_CF_BEACON_TOKEN` is set at build) + `netlify/edge-functions/coach.ts` (key-injecting pass-through to the Claude API, only Sonnet 5.5 at low effort, no rate limiting). See PRODUCTION_PLAN.md.
+Production: Netlify (`netlify.toml`, COOP/COEP headers, Cloudflare Web Analytics in `main.tsx` if `VITE_CF_BEACON_TOKEN` is set at build) + `netlify/edge-functions/coach.ts` (key-injecting pass-through to the Claude API, only Sonnet 5.5 at low effort, no rate limiting) + `netlify/edge-functions/cost.ts` (`/api/cost`: total cost of that key from the Usage and Cost Analytics API with an Admin key, cached 30 min; shown to everyone by `components/ApiCost.tsx` in the footer, production only). See PRODUCTION_PLAN.md.
 
 ## Flow
 1. `App.tsx`: username (last one used, in localStorage; empty on first visit) → `GamePicker` lists games from the chess.com public API (`lib/chesscom.ts`, monthly archives).

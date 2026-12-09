@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ApiCost } from './components/ApiCost';
 import { GamePicker } from './components/GamePicker';
 import { GameViewer } from './components/GameViewer';
 import type { ChessComGame } from './lib/chesscom';
@@ -43,6 +44,7 @@ export default function App() {
           />
         )}
       </main>
+      <ApiCost />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 # Netlify: builds the static app and serves the coach backend (netlify/edge-functions/coach.ts).
 # Settings to add in the Netlify UI: the ANTHROPIC_API_KEY environment variable, and optionally
-# VITE_CF_BEACON_TOKEN (Cloudflare Web Analytics token, read at build time; no tracking if unset).
+# VITE_CF_BEACON_TOKEN (Cloudflare Web Analytics token, read at build time; no tracking if unset),
+# ANTHROPIC_ADMIN_KEY + ANTHROPIC_API_KEY_ID (+ COST_SINCE) for the API cost shown in the footer
+# (netlify/edge-functions/cost.ts; hidden if unset).
 
 [build]
   command = "npm run build"

@@ -25,6 +25,7 @@ button, input, select { font: inherit; color: inherit; }
 
 .app { max-width: 1300px; margin: 0 auto; padding: 12px 20px 24px; }
 .app-header h1 { font-size: 20px; margin: 0 0 8px; letter-spacing: 0.2px; }
+.api-cost { margin-top: 24px; font-size: 12px; text-align: center; }
 .muted { color: var(--muted); }
 
 .btn {
