@@ -71,11 +71,13 @@ const PROXY_URL = '/api/coach';
 
 /** A French message for a failed Claude request. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof Anthropic.APIConnectionError) return 'Impossible de joindre Claude. Vérifie ta connexion et réessaie.';
+  if (e instanceof Anthropic.APIConnectionError) return 'Impossible de joindre le coach. Vérifie ta connexion et réessaie.';
   if (e instanceof Anthropic.APIError) {
     if (e.status === 401 || e.status === 403) return 'La clé API a été refusée.';
     if (e.status === 429) return 'Trop de demandes en ce moment. Réessaie dans une minute.';
-    if ((e.status ?? 0) >= 500) return 'Claude est indisponible pour le moment. Réessaie plus tard.';
+    if ((e.status ?? 0) >= 500) return 'Le coach est indisponible pour le moment. Réessaie plus tard.';
+    // The API's own message names models and the provider: visitors get a plain one.
+    if (USE_PROXY) return "Le coach n'a pas pu répondre. Réessaie.";
   }
   return e instanceof Error ? e.message : String(e);
 }
@@ -314,7 +316,7 @@ export function apiProvider(apiKey: string | null): ChatProvider {
       const message = await stream.finalMessage();
 
       if (message.stop_reason === 'refusal') {
-        throw new Error('Claude a refusé de répondre à cette question. Essaie de la reformuler.');
+        throw new Error('Le coach a refusé de répondre à cette question. Essaie de la reformuler.');
       }
       const calls: ToolCall[] = [];
       const invalid: string[] = [];

@@ -45,7 +45,8 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDon
     <div className="coach">
       <div className="coach-head">
         <strong>Coach</strong>
-        {ready && (
+        {/* Visitors don't see which model answers. */}
+        {ready && !USE_PROXY && (
           <span className="muted coach-via">
             {MODELS[settings.model].label}
             {via && ` · via ${via}`}
@@ -142,7 +143,7 @@ export function CoachPanel({ coach, moveName, lineRoots, onShowLine, analysisDon
                 !analysisDone
                   ? "Le coach répondra à tes questions dès que Stockfish aura fini d'analyser la partie."
                   : busy
-                    ? 'Claude répond…'
+                    ? 'Le coach répond…'
                     : dictation.listening
                       ? 'Je t’écoute…'
                       : SPEECH_SUPPORTED
@@ -233,7 +234,8 @@ function AnswerCost({ items, end }: { items: ChatItem[]; end: number }) {
   const calls = replies.length + reviews;
   return (
     <div className="coach-cost muted">
-      {models.map((m: ModelId) => MODELS[m].label).join(', ')} · {calls} appel{calls > 1 ? 's' : ''}
+      {!USE_PROXY && <>{models.map((m: ModelId) => MODELS[m].label).join(', ')} · </>}
+      {calls} appel{calls > 1 ? 's' : ''}
       {total !== undefined && <> · ${total < 0.01 ? total.toFixed(4) : total.toFixed(3)} au prix de l'API</>}
       {' · '}
       <span
